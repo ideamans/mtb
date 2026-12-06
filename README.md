@@ -168,6 +168,8 @@ Webサービスパスワードを使うのは v3（MT 6.2）からです。
 | `MTB_ACCESS_TOKEN` | 取得済みトークンだけで叩く |
 | `MTB_CONFIG_DIR` | 設定ディレクトリ（既定 `~/.config/mtb`）。拡張は `extensions/` に入る |
 | `MTB_EXTENSIONS_PATH` | 入れずに読み込む拡張のディレクトリ（`:` 区切り。開発用） |
+| `MTB_LICENSE` | 有料の拡張のライセンスのトークン（id.mtbcli.com で発行する CI 用。`mtb license activate` で置いたものより強い。延長しない） |
+| `MTB_ID_URL` | ライセンスを発行する場所（既定 `https://id.mtbcli.com`。開発用） |
 | `MTB_AUDIT_NOTE` | 何の作業かの説明。全リクエストに `X-MTB-Audit-Note` ヘッダで付ける（`--audit-note` と同じ） |
 | `MTB_LOG_DIR` | 手元のログの置き場（既定は `<設定ディレクトリ>/logs`） |
 | `MTB_AUDIT_LOG` | `off` で監査ログ（`mtb history`）を残さない |
@@ -427,18 +429,93 @@ mtb call update_thing 42 --path site_id=1 --dry-run      # 名前で渡す・送
 もそのまま効きます。
 
 ```bash
-mtb extensions install ./mtb-plugin-pro    # 入れる（設定ディレクトリの extensions/ に写す）
+mtb extensions search                          # カタログから入れられる拡張を探す
+mtb extensions install mtb-pro                 # 入れる（設定ディレクトリの extensions/ に置く）
 mtb extensions list                            # 一覧
-mtb extensions show mtb-pro                   # 足したコマンド・要る MT プラグイン
-mtb extensions check mtb-pro                  # MT 側にエンドポイントがあるか（無ければ終了コード 1）
+mtb extensions show mtb-pro                    # 足したコマンド・要る MT プラグイン
+mtb extensions check mtb-pro                   # MT 側にエンドポイントがあるか（無ければ終了コード 1）
+mtb extensions update --all                    # 新しくする
 mtb extensions uninstall mtb-pro
+mtb version                                    # mtb と拡張の版（有料の拡張はライセンスの状態も）
 
 mtb sites entries author update 1 42 --author-name editor   # 拡張が足したコマンド
 ```
 
+### カタログと入れ方
+
+拡張は Git のリポジトリから取ってきます。**カタログ**は、入れられる拡張を並べた `mtb-catalog.json` を根に置いた
+Git のリポジトリです。公式のカタログ `ideamans`（<https://github.com/ideamans/mtb-extensions>）は最初から登録してあり、
+社内用などのカタログを足せます（Claude Code のマーケットプレイスと同じ考え方）。
+
+```bash
+mtb extensions catalog add acme/mtb-catalog            # GitHub の短い形。ほかの Git も可（git@host:path.git）
+mtb extensions catalog list
+mtb extensions catalog update                          # 取り直す（search は取り直すまでネットに出ない）
+mtb extensions catalog remove acme                     # 公式は外せない
+```
+
+`mtb extensions install` に渡せるもの:
+
+| 形 | 例 |
+| --- | --- |
+| カタログの名前 | `mtb-pro`・`mtb-pro@acme`（同じ名前が複数のカタログにあるとき） |
+| GitHub | `owner/repo`・`owner/repo@v1.2.0`・`https://github.com/owner/repo#ext/a`（`#` はリポジトリの中のディレクトリ） |
+| ほかの Git | `git@git.example.com:team/ext.git@main`・`https://git.example.com/team/ext.git` |
+| 手元のディレクトリ | `./mtb-ext-xxx`（作っている拡張） |
+
+- **private のリポジトリも、手元の認証で取ってきます。** GitHub は tar.gz を直接取り（git が無くてもよい）、
+  private なら `GITHUB_TOKEN`・`GH_TOKEN` か gh CLI のサインインを使います。ほかの Git は手元の `git clone --depth 1`
+  （SSH 鍵や認証ヘルパー）です
+- **公式のカタログ以外から入れるときは一度確かめます**（拡張は MT にコマンドを送るため）。`--yes` で省けます
+- カタログに `commit` が書いてあれば、取ってきた中身のコミットと突き合わせ、違えば入れません
+- 入れた元は `extensions/<名前>/.mtb-install.json` に残り、`mtb extensions update` が使います
+  （カタログから入れたものは版が上がっていれば入れ直し、URL から入れたものは同じ ref を取り直す）
+- 拡張が `requires.mtb`（最低の版）を書いていて mtb が古ければ、入れず・読み込みません（`mtb upgrade`）
+
+```json
+{
+  "name": "acme",
+  "description": "Acme の社内用の拡張",
+  "extensions": [
+    { "name": "acme-tools", "version": "1.2.0", "description": "...", "descriptionJa": "...",
+      "source": { "git": "git@github.com:acme/mtb-acme-tools.git", "ref": "v1.2.0", "commit": "3f2a..." } },
+    { "name": "small-one", "version": "0.1.0", "description": "...", "source": { "path": "extensions/small-one" } }
+  ]
+}
+```
+
+`source` は `git`（別のリポジトリ。`ref` はタグかブランチ）か `path`（カタログと同じリポジトリの中）のどちらかです。
+有料の拡張は `license` に製品 ID を書きます（価格や試用は id.mtbcli.com の登録が正）。
+
 **拡張は MT 側のプラグインと組で使います。** MT 側が無いと拡張のコマンドは 404 に
 なり、その旨の助言が出ます。MT のプラグインそのものを操作する `mtb plugins` とは
 別物です（名前がぶつかるので、mtb 側は「拡張」と呼んでいます）。
+
+### 有料の拡張のライセンス（mtb-pro など）
+
+mtb-pro は拡張も MT プラグインも無料で配布していますが、**コマンドを使うにはライセンスが要ります**
+（月額 $10 税込み・日割り。初めてなら7日の試用ができます）。ライセンスはメールアドレスごとで、端末と MT の数は問いません。
+組織が社員のアドレスの分をまとめて払うこともできます（<https://id.mtbcli.com/>）。
+
+```bash
+mtb license activate              # ブラウザで id.mtbcli.com にサインインし、この端末を有効にする（試用・購入もその画面で）
+mtb license activate --no-browser # SSH の先など。URL を手元のブラウザで開き、画面のトークンを貼り付ける（SSH_CONNECTION があれば自動）
+mtb license status                # アドレス・製品・期限（--json）
+mtb license deactivate            # この端末のトークンを消す
+mtb pro activate                  # 拡張 mtb-pro が足す別名（mtb license activate と同じ）
+```
+
+- **トークンは手元で確かめます**（Ed25519 の署名）。コマンドのたびにネットにはつながりません
+- トークンは**この端末に縛られます**（端末の鍵 `device.key` と、OS のマシンの識別子のハッシュ）。ほかのマシンに写しても使えません
+- **期限は7日で、自動で延長します。** 残りが4日を切るか切れていれば、有料の拡張のコマンドを使ったときに延長します。
+  しばらく使わなくてもサインインし直す必要はありません。止めた（組織が止めた・支払いが滞った）ライセンスは延長を断られ、
+  遅くとも7日で使えなくなります
+- ライセンスが無い・切れた・延長できない（オフラインで期限切れ）ときは、拡張のコマンドを**送らずに**終了コード 9 で止まります。
+  mtb 本体の機能と、ライセンスの要らない拡張には関係しません。`--dry-run`（何も送らない）はライセンスが無くても使えます
+- CI では id.mtbcli.com で CI 用のトークン（30日・端末に縛らない・延長しない）を発行し、`MTB_LICENSE` に入れます
+- 拡張がこれを求めるのは、マニフェストの `requires.license`（製品 ID。例 `"mtb-pro"`）です
+- 開発版のビルド（`make build-dev`）だけが、id のサンドボックス（Stripe のテストのカード）で発行したトークンも受け付けます。
+  リリース版は受け付けません
 
 ### 拡張の作り方
 
@@ -459,12 +536,23 @@ mtb-plugin-pro/
   "description": "What only the admin screen can do",
   "descriptionJa": "管理画面でしかできない操作",
   "requires": {
+    "mtb": "0.4.0",
     "mtPlugin": { "name": "MtbPro", "version": "0.1.0", "url": "https://..." },
-    "endpoints": ["update_entry_author", "upload_theme_file", "..."]
+    "endpoints": ["update_entry_author", "upload_theme_file", "..."],
+    "license": "mtb-pro"
+  },
+  "contributes": {
+    "commands": [{ "command": ["pro", "activate"], "run": ["license", "activate"], "short": "Activate mtb Pro", "shortJa": "mtb Pro を有効にする" }],
+    "about": "mtb Pro {extension.version} — {license.status}"
   },
   "claudePlugin": "plugins/mtb-pro"
 }
 ```
+
+- `requires.mtb` はこの拡張が動く mtb の最低の版、`requires.license` は要るライセンスの製品 ID です
+- `contributes.commands` は本体のコマンドへの別名です。行き先は `license activate`・`license status`・`license deactivate` に限ります
+- `contributes.about` は `mtb version` に出す1行で、`{extension.name}`・`{extension.version}`・`{license.status}`・
+  `{license.email}`・`{license.expires}` を埋めます
 
 - `spec.json` は `groups`（新しい中間ノード）と `commands` を持ちます。パラメータの
   `flag` を省けば `name` のケバブケース、`type` を省けば `string` になります
@@ -684,6 +772,7 @@ mtb logs --profile prod --grep timeout --since 7d --count
 | 6 | 接続できない・時間切れ — リトライの余地あり |
 | 7 | サーバ側のエラー（5xx） |
 | 8 | 保存はできたが書き出せなかった（`--verify-publish` / `--wait` のときだけ） |
+| 9 | 有料の拡張（mtb-pro など）のライセンスが無い・切れた・延長できない — **送信していない**（`mtb license activate`） |
 
 ### 定義に無いエンドポイント
 

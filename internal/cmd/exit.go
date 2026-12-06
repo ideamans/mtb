@@ -37,6 +37,9 @@ const (
 	// --verify-publish を付けたときだけ返します。API は 200 を返すので、
 	// これを分けないと「成功したのにサイトが変わらない」に気づけません。
 	ExitPublishFailed = 8
+	// ExitLicense は利用権が無い・期限切れ・確かめられないです（mtb-pro などの有償の拡張）。
+	// id.mtbcli.com で購入・更新し、mtb license set でトークンを設定し直す。
+	ExitLicense = 9
 )
 
 // usageError は「呼び出し方が違う」ことを表します。送信前に気づいた誤りは
@@ -60,6 +63,11 @@ func ExitCode(err error) int {
 	var pe *publishError
 	if errors.As(err, &pe) {
 		return ExitPublishFailed
+	}
+
+	var le *licenseError
+	if errors.As(err, &le) {
+		return ExitLicense
 	}
 
 	var ue *usageError

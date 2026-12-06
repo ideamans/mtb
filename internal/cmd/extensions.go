@@ -14,6 +14,7 @@ import (
 
 	"github.com/ideamans/mtb/internal/api"
 	"github.com/ideamans/mtb/internal/extension"
+	"github.com/ideamans/mtb/internal/fetch"
 	"github.com/ideamans/mtb/internal/i18n"
 	"github.com/ideamans/mtb/internal/spec"
 )
@@ -57,6 +58,9 @@ func (a *App) addExtensionCommands() {
 
 // attachExtension は拡張1つ分を確かめてから足します。
 func (a *App) attachExtension(e *extension.Extension) error {
+	if err := requireMTB(e); err != nil {
+		return err
+	}
 	if err := a.checkExtension(e, ""); err != nil {
 		return err
 	}
@@ -81,6 +85,7 @@ func (a *App) attachExtension(e *extension.Extension) error {
 		a.attachUnder(groups, sc.Command, c)
 		a.extensionOf[c] = e
 	}
+	a.attachAliases(e, groups)
 	return nil
 }
 
@@ -146,7 +151,7 @@ func (a *App) checkExtension(e *extension.Extension, replacing string) error {
 			}
 		}
 	}
-	return nil
+	return a.checkAliases(e, ours, declared)
 }
 
 // newExtensionOperationCmd は拡張のコマンド1つです。中身は生成コマンドと
@@ -156,6 +161,13 @@ func (a *App) newExtensionOperationCmd(e *extension.Extension, sc *spec.Command)
 	c.Long += "\n" + extensionNote(e)
 	run := c.RunE
 	c.RunE = func(cmd *cobra.Command, args []string) error {
+		// 有償の拡張は、送る前に手元の利用権を確かめる（ネットにはつながない）。
+		// --dry-run は何も送らないので確かめない（組み立ての確認と拡張のテストに使う）
+		if !a.g.dryRun {
+			if err := a.checkLicense(e); err != nil {
+				return err
+			}
+		}
 		err := run(cmd, args)
 		if apiErr, ok := api.AsError(err); ok && apiErr.UnknownEndpoint() {
 			return fmt.Errorf("%w\n%s", err, missingPluginHint(e))
@@ -279,8 +291,11 @@ func (a *App) newExtensionsCmd() *cobra.Command {
 		a.newExtensionsShowCmd(),
 		a.newExtensionsValidateCmd(),
 		a.newExtensionsInstallCmd(),
+		a.newExtensionsUpdateCmd(),
 		a.newExtensionsUninstallCmd(),
 		a.newExtensionsCheckCmd(),
+		a.newExtensionsSearchCmd(),
+		a.newExtensionsCatalogCmd(),
 	)
 	return cmd
 }
@@ -432,84 +447,147 @@ func (a *App) lintExtension(e *extension.Extension) []string {
 func (a *App) newExtensionsInstallCmd() *cobra.Command {
 	var force bool
 	cmd := &cobra.Command{
-		Use:   "install <directory>",
-		Short: i18n.T("拡張を入れる", "Install an extension"),
+		Use:   "install <name|git-url|directory>",
+		Short: i18n.T("拡張を入れる（カタログの名前・Git の URL・手元のディレクトリ）", "Install an extension (a catalog name, a Git URL or a local directory)"),
 		Long: i18n.T(
-			"拡張のディレクトリを設定ディレクトリの extensions/<名前>/ に写します。\n"+
-				"Git のリポジトリなら、clone してからそのディレクトリを渡してください。\n\n"+
+			"拡張を設定ディレクトリの extensions/<名前>/ に入れます。渡せるもの:\n\n"+
+				"  mtb-pro                         カタログの名前（mtb extensions search で探す）\n"+
+				"  mtb-pro@acme                    カタログを選ぶ（同じ名前が複数のカタログにあるとき）\n"+
+				"  owner/repo[@ref][#dir]          GitHub のリポジトリ（タグ・ブランチ・中のディレクトリ）\n"+
+				"  https://… / git@host:path.git   ほかの Git（手元の git と認証で取ってくる）\n"+
+				"  ./dir                           手元のディレクトリ（作っている拡張）\n\n"+
+				"公式のカタログ以外から入れるときは一度確かめます（--yes で省けます）。\n"+
+				"入れた元は extensions/<名前>/.mtb-install.json に残り、mtb extensions update が使います。\n\n"+
 				"MT 側のプラグインは別に入れる必要があります。入っているかは\n"+
 				"mtb extensions check <名前> で確かめられます。",
-			"Copies the extension directory to extensions/<name>/ in the config directory.\n"+
-				"For a Git repository, clone it first and pass that directory.\n\n"+
+			"Installs an extension under extensions/<name>/ in the config directory. Accepts:\n\n"+
+				"  mtb-pro                         a name in a catalog (find one with mtb extensions search)\n"+
+				"  mtb-pro@acme                    pick the catalog (when several list the same name)\n"+
+				"  owner/repo[@ref][#dir]          a GitHub repository (tag or branch, a directory inside)\n"+
+				"  https://... / git@host:path.git any other Git (fetched with your local git and credentials)\n"+
+				"  ./dir                           a local directory (an extension you are writing)\n\n"+
+				"Anything not from the official catalog asks for confirmation once (skip it with --yes).\n"+
+				"Where it came from is kept in extensions/<name>/.mtb-install.json for mtb extensions update.\n\n"+
 				"The MT plugin on the server has to be installed separately. Check whether it\n"+
 				"is there with: mtb extensions check <name>"),
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			src := args[0]
-			e, err := a.loadExtensionDir(src)
-			if err != nil {
+			arg := args[0]
+			if a.isExtensionDir(arg) {
+				return a.installFromDir(arg, force)
+			}
+			var r *resolved
+			if src, ok := fetch.Parse(arg); ok {
+				r = &resolved{src: src}
+			} else if strings.HasPrefix(arg, ".") || filepath.IsAbs(arg) {
+				_, err := a.loadExtensionDir(arg)
 				return err
-			}
-			dest := filepath.Join(a.env.ExtensionsDir, e.Name)
-			for _, existing := range a.env.Extensions {
-				if existing.Name == e.Name && !force {
-					return &usageError{fmt.Errorf(i18n.T(
-						"拡張 %s はすでにあります（%s）。入れ直すなら --force を付けてください",
-						"extension %s is already there (%s); add --force to reinstall it"), e.Name, existing.Dir)}
-				}
-			}
-			if err := a.checkExtension(e, e.Name); err != nil {
-				return err
-			}
-			files, err := a.env.ListFiles(src)
-			if err != nil {
-				return err
-			}
-			if a.g.dryRun {
-				fmt.Fprintf(a.env.Out, i18n.T("%s へ %d 個のファイルを写します（--dry-run）\n", "would copy to %s: %d files (--dry-run)\n"), dest, len(files))
-				return nil
-			}
-			if err := a.env.RemoveAll(dest); err != nil {
-				return err
-			}
-			copied := 0
-			for _, rel := range files {
-				if skipWhenCopying(rel) {
-					continue
-				}
-				data, err := a.env.ReadFile(filepath.Join(src, rel))
-				if err != nil {
+			} else {
+				var err error
+				if r, err = a.resolveByName(cmd.Context(), arg); err != nil {
 					return err
 				}
-				if err := a.env.WriteFile(filepath.Join(dest, rel), data); err != nil {
-					return err
-				}
-				copied++
 			}
-			fmt.Fprintf(a.env.Out, i18n.T("%s %s を %s に入れました（%d ファイル）\n\n", "Installed %s %s to %s (%d files)\n\n"), e.Name, e.Version, dest, copied)
-
-			installed := *e
-			installed.Dir = dest
-			installed.Source = extension.SourceInstalled
-			// 入れたばかりの拡張のコマンドを見せるため、このプロセスの
-			// ツリーにも足します（入れ直しなら古い方と差し替わります）。
-			a.forgetExtension(e.Name)
-			if err := a.attachExtension(&installed); err == nil {
-				a.loadedExtensions = append(a.loadedExtensions, &installed)
-				a.env.Extensions = append(a.env.Extensions, &installed)
+			e, err := a.installFromGit(cmd.Context(), r, force, false)
+			if err != nil || e == nil {
+				return err
 			}
-			a.writeExtension(&installed)
-			if p := e.RequiredPlugin(); p != nil {
-				fmt.Fprintf(a.env.Out, "\n"+i18n.T(
-					"MT 側に %s プラグインが要ります。入っているかは mtb extensions check %s で確かめられます。\n",
-					"MT needs the %s plugin. Check whether it is installed with: mtb extensions check %s\n"),
-					p.Label(), e.Name)
-			}
+			fmt.Fprintf(a.env.Out, i18n.T("%s %s を %s に入れました（%s）\n\n", "Installed %s %s to %s (%s)\n\n"), e.Name, e.Version, e.Dir, r.src)
+			a.afterInstall(e)
 			return nil
 		},
 	}
 	cmd.Flags().BoolVar(&force, "force", false, i18n.T("同じ名前の拡張があっても入れ直す", "reinstall even if an extension of the same name exists"))
 	return cmd
+}
+
+// isExtensionDir は arg が手元の拡張のディレクトリかです。
+func (a *App) isExtensionDir(arg string) bool {
+	if a.env.ReadFile == nil {
+		return false
+	}
+	_, err := a.env.ReadFile(filepath.Join(arg, extension.ManifestFile))
+	return err == nil
+}
+
+// afterInstall は入れた後に見せるものです。
+func (a *App) afterInstall(e *extension.Extension) {
+	a.writeExtension(e)
+	if p := e.RequiredPlugin(); p != nil {
+		fmt.Fprintf(a.env.Out, "\n"+i18n.T(
+			"MT 側に %s プラグインが要ります。入っているかは mtb extensions check %s で確かめられます。\n",
+			"MT needs the %s plugin. Check whether it is installed with: mtb extensions check %s\n"),
+			p.Label(), e.Name)
+	}
+	if e.Requires != nil && e.Requires.License != "" {
+		if _, err := a.currentLicense(e.Requires.License, false); err != nil {
+			fmt.Fprintf(a.env.Out, "\n"+i18n.T(
+				"この拡張のコマンドには %s のライセンスが要ります。mtb license activate で有効にしてください（試用もできます）。\n",
+				"This extension's commands need a %s license. Activate it with: mtb license activate (a trial is available)\n"),
+				e.Requires.License)
+		}
+	}
+}
+
+// installFromDir は手元のディレクトリから写します（作っている拡張を試すとき）。
+func (a *App) installFromDir(src string, force bool) error {
+	e, err := a.loadExtensionDir(src)
+	if err != nil {
+		return err
+	}
+	if err := requireMTB(e); err != nil {
+		return err
+	}
+	dest := filepath.Join(a.env.ExtensionsDir, e.Name)
+	for _, existing := range a.env.Extensions {
+		if existing.Name == e.Name && !force {
+			return &usageError{fmt.Errorf(i18n.T(
+				"拡張 %s はすでにあります（%s）。入れ直すなら --force を付けてください",
+				"extension %s is already there (%s); add --force to reinstall it"), e.Name, existing.Dir)}
+		}
+	}
+	if err := a.checkExtension(e, e.Name); err != nil {
+		return err
+	}
+	files, err := a.env.ListFiles(src)
+	if err != nil {
+		return err
+	}
+	if a.g.dryRun {
+		fmt.Fprintf(a.env.Out, i18n.T("%s へ %d 個のファイルを写します（--dry-run）\n", "would copy to %s: %d files (--dry-run)\n"), dest, len(files))
+		return nil
+	}
+	if err := a.env.RemoveAll(dest); err != nil {
+		return err
+	}
+	copied := 0
+	for _, rel := range files {
+		if skipWhenCopying(rel) || rel == installFile {
+			continue
+		}
+		data, err := a.env.ReadFile(filepath.Join(src, rel))
+		if err != nil {
+			return err
+		}
+		if err := a.env.WriteFile(filepath.Join(dest, rel), data); err != nil {
+			return err
+		}
+		copied++
+	}
+	fmt.Fprintf(a.env.Out, i18n.T("%s %s を %s に入れました（%d ファイル）\n\n", "Installed %s %s to %s (%d files)\n\n"), e.Name, e.Version, dest, copied)
+
+	installed := *e
+	installed.Dir = dest
+	installed.Source = extension.SourceInstalled
+	// 入れたばかりの拡張のコマンドを見せるため、このプロセスの
+	// ツリーにも足します（入れ直しなら古い方と差し替わります）。
+	a.forgetExtension(e.Name)
+	if err := a.attachExtension(&installed); err == nil {
+		a.loadedExtensions = append(a.loadedExtensions, &installed)
+	}
+	a.env.Extensions = append(a.env.Extensions, &installed)
+	a.afterInstall(&installed)
+	return nil
 }
 
 // forgetExtension はこのプロセスのツリーから拡張を外します（入れ直しのため）。

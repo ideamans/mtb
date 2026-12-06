@@ -416,6 +416,14 @@ Data API は ID も作成日・更新日も指定できない。**拡張 mtb-pro
   元が相対 URL（`/feature/a.jpg`）でも `https://…/feature/a.jpg` になる。取り込んだ環境は元と同じ中身ではない
 - **取り込みは同じ識別子の全体テンプレートを1つにまとめる**（重複していた古いものは捨てられ、ID が欠ける）
 - **アップグレード（`tools/upgrade`）は足りないシステムテンプレートを足す。** 写した環境で流すと元に無いものが増える
+- **MT 9 の `tools/upgrade` は、既存の DB を上げるときもシステム管理者の名前（`--name <名前>`）を求める。** 無いと
+  `Please set username to set superuser at upgrading.` を出すだけで**版を上げずに終わる**（エラーで止まらないので見落とす）
+- **DB を写して URL を替えるとき、文字列の置き換えだけでは済まない。** 記事の版の履歴（`mt_entry_rev` など `mt_*_rev`）は
+  長さを持つ形式（`SERG`）で直列化されているので、長さの違う URL に置き換えると壊れる。`MT::Serialize` でほどいてから
+  置き換えて包み直す（mt-launcher の `k8s/restore.pl`）。同じ長さの URL にするなら文字列のままでよい
+- **Perl の `MT->rebuild(BlogID => …)` はコンテンツタイプのカテゴリ別アーカイブ（`ContentType-Category`）を書き出さない**
+  （MT 9.3.1 で確認）。URL を替えたあとは、その分のファイルに古い URL が残る。`tools/rebuild-pages` は `Web::Scraper` を要るので、
+  入っていない環境では動かない
 
 ## テンプレートの一括出し入れ
 
@@ -657,6 +665,7 @@ mtb sites entries list --help     # パラメータと公式リファレンス�
 | 6 | 接続できない・時間切れ | リトライの余地がある |
 | 7 | サーバ側のエラー（5xx） | MT のログを見る |
 | 8 | 保存はできたが書き出せなかった | テンプレートの誤りを直して保存し直す。`--verify-publish` / `--wait` のときだけ返る |
+| 9 | 有料の拡張（mtb-pro など）のライセンスが無い・切れた・延長できない | **送信していない。** `mtb license status` で理由を見る。有効化・試用・購入はブラウザでのサインインが要るので、**利用者に `mtb license activate` を頼む**（エージェントが勝手に買わない）。オフラインで期限切れならネットにつないで再実行 |
 
 **5 は送信前に弾いている**ので、副作用は起きていない。安心して直して再実行できる。
 
@@ -1133,7 +1142,10 @@ mtb sites pages update 1 7 --page '{"status":"Publish","folder":{"id":4}}' --pub
 mtb extensions list                       # 入っている拡張と、読み込めたか
 mtb extensions show mtb-pro              # 足したコマンド・要る MT プラグイン
 mtb extensions check mtb-pro             # その MT に要るエンドポイントがあるか
-mtb extensions install ./mtb-plugin-pro   # 入れる（ディレクトリを写す）
+mtb extensions search [言葉]              # カタログから入れられる拡張を探す
+mtb extensions install mtb-pro           # 入れる（カタログの名前・owner/repo@ref・git の URL・手元のディレクトリ）
+mtb extensions update --all              # 新しくする
+mtb version                              # mtb と拡張の版・有料の拡張のライセンスの状態（--json）
 ```
 
 - **拡張ごとの使い方は `mtb llm` の「拡張: <名前>」の章にある。** 拡張のコマンドは
@@ -1151,6 +1163,24 @@ mtb extensions install ./mtb-plugin-pro   # 入れる（ディレクトリを写
   （`--strict` で同梱の Claude Code のプラグインの版と書式も失敗にする）
 - 拡張は JSON と Markdown だけで、**コードは走らない**。拡張に Claude Code の
   プラグインが同梱されていれば `mtb extensions show` がその場所を示す
+- **入れ方とカタログ。** カタログは `mtb-catalog.json` を根に置いた Git のリポジトリで、公式 `ideamans` は最初から登録済み
+  （`mtb extensions catalog add|list|update|remove`）。`search` は取ってきた中身を見るだけなので、新しいものは先に
+  `mtb extensions catalog update`。**公式以外から入れるときは確認が出る**——対話できない環境では `--yes` が要るが、
+  **利用者が名前を挙げた元に限って付ける**（知らない元の拡張を勝手に入れない。拡張は MT にコマンドを送る）
+- private のリポジトリは手元の認証で取る（GitHub は `GITHUB_TOKEN`・`GH_TOKEN`・gh CLI のサインイン、ほかは git の SSH 鍵）。
+  「無いか見る権限が無い」と言われたら、まず認証を疑う（GitHub は private を 404 で返すので区別できない）
+- 拡張が `requires.mtb` で求める版より mtb が古いと、入れず・読み込まない（起動のたびに標準エラーに理由が出る）。`mtb upgrade`
+- **有料の拡張（mtb-pro など）のコマンドにはライセンスが要る**（マニフェストの `requires.license`）。無い・切れたときは
+  **送らずに終了コード 9**（`--dry-run` はライセンスが無くても組み立てを見られる）。`mtb license status`（`--json`）で状態を見る
+- **有効化は利用者の手で。** `mtb license activate`（別名 `mtb pro activate`）はブラウザで id.mtbcli.com にサインインし、
+  試用・購入もその画面で選ぶ。エージェントは代わりにやらず、利用者に頼む。SSH の先では `--no-browser`
+  （URL を手元のブラウザで開き、画面のトークンを貼り付ける。`SSH_CONNECTION` があれば自動）
+- トークンは**端末に縛られ、7日で自動延長**する（残り4日を切るか切れていれば、有料の拡張のコマンドを使ったときに延長）。
+  しばらく使っていなくてもサインインし直しは要らない。延長はネットが要るので、**オフラインで期限切れだと 9**。
+  ライセンスを止められた（組織が止めた・未払い）端末は延長を断られる。設定ディレクトリの `license` を別のマシンに写しても使えない
+- CI は id.mtbcli.com で発行した CI 用のトークンを `MTB_LICENSE` に入れる（端末に縛らない・延長しない・30日）。
+  `MTB_LICENSE` は手元の `license` より強い
+- テスト用（サンドボックス）のトークンはリリース版では「本番の鍵で署名されていない」と断られる（開発版 `make build-dev` だけが受け付ける）
 
 拡張の作り方（ディレクトリの形・定義の書き方）は README の「拡張」にある。
 

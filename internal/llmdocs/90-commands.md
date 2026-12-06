@@ -54,11 +54,22 @@ Endpoints
 
 mtb の拡張（MT プラグインが足したエンドポイントのコマンド）の管理
 
+
+### `mtb extensions catalog`
+
+拡張のカタログ（入れられる拡張の一覧の置き場）を管理する
+
+- `mtb extensions catalog add <git-url|owner/repo>[@ref]` — カタログを足す
+- `mtb extensions catalog list` — 登録したカタログの一覧
+- `mtb extensions catalog remove <name>` — カタログを外す（入れた拡張はそのまま）
+- `mtb extensions catalog update [name]` — カタログを取り直す（名前を省くと全部）
 - `mtb extensions check [name]` — 拡張が要るエンドポイントが MT にあるか確かめる
-- `mtb extensions install <directory>` `[--force]` — 拡張を入れる
+- `mtb extensions install <name|git-url|directory>` `[--force]` — 拡張を入れる（カタログの名前・Git の URL・手元のディレクトリ）
 - `mtb extensions list` — 拡張の一覧
+- `mtb extensions search [words]` `[--json]` — カタログから入れられる拡張を探す
 - `mtb extensions show <name>` — 拡張の中身（コマンド・要る MT プラグイン・Claude Code のプラグイン）
 - `mtb extensions uninstall <name>` — 拡張を外す
+- `mtb extensions update [name]` `[--all]` — 入れた拡張を新しくする
 - `mtb extensions validate <directory>` `[--strict]` — 拡張のディレクトリを検査する（入れはしない）
 
 ## `mtb groups`
@@ -95,6 +106,15 @@ Permissions
 
 - `mtb history list` `[--count --file --grep --limit --method --note --path --run --since --status --until --writes]` — 監査ログの一覧（新しいものが下）
 - `mtb history path` — 監査ログの置き場を表示する
+
+## `mtb license`
+
+有料の拡張（mtb-pro など）のライセンスを有効にする・確かめる
+
+- `mtb license activate` `[--no-browser --product]` — この端末でライセンスを有効にする（ブラウザでサインイン）
+- `mtb license deactivate` — この端末のトークンを消す
+- `mtb license set <token|->` — トークンを直に置く（- なら標準入力から。CI 用のトークンなど）
+- `mtb license status` `[--json]` — ライセンスの状態（アドレス・製品・期限）を見る
 
 ## `mtb logs`
 
@@ -710,3 +730,4 @@ Sites
 - `mtb users synchronize` `[--fields --form --query]` — Synchronize users
 - `mtb users unlock [user-id]` `[--fields --form --query --user-id]` — Unlock user account
 - `mtb users update [user-id]` `[--fields --form --query --set --set-json --user --user-id]` — Update user data
+- `mtb version` `[--json]` — mtb と入っている拡張の版（有料の拡張はライセンスの状態も）

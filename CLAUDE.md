@@ -57,6 +57,15 @@ v1〜v6 の定義も読み、各操作に `since` を付ける（v7 は旧版の
 
 - **拡張は宣言だけ。コードを読み込む口は作らない。** 他人の拡張を入れて任意の
   コードが走るようになると、この CLI の性格が変わる
+- **入れ方はカタログ・Git・手元のディレクトリ**（`internal/catalog`・`internal/fetch`・`internal/cmd/catalogs.go`）。
+  公式カタログ（`ideamans/mtb-extensions`）以外からは一度確かめる。**認証の仕組みは持たない**——GitHub は
+  `GITHUB_TOKEN`・`GH_TOKEN`・gh、ほかは手元の git に任せる（取ってきたものは `Env.Fetch` 越しで、テストは偽物）
+- **`contributes` は本体が決めた口にだけ差し込む。** 別名の行き先は `extension.AliasTargets`（`license activate/status/deactivate`）
+  に絞る。広げるなら「拡張が名前で取り違えを誘えないか」を考えてから
+- **有料の拡張のライセンス**は `internal/license`（`mtblic1` のトークン・端末の鍵・マシンの指紋）と `internal/cmd/license.go`
+  （有効化・自動延長）。約束の正は harness の `plans/extension-catalog-and-pro-subscription.md` の 8章で、発行側は
+  studio の `app/account`。**片側だけ変えない。** 埋め込みの公開鍵（l1・t1）は Secret Manager の秘密鍵と突き合わせ済み。
+  ブラウザ・待ち受け・マシンの識別子は `Env.License`（`license.System`）越し
 - **「プラグイン」と呼ばない。** トップレベルの `plugins`（別名 `plugin`）が
   MT のプラグインを操作する生成コマンドとしてすでにある
 - **ぶつかる拡張は丸ごと落とす。** 一部だけ入ると、どれが拡張のものか分からない。

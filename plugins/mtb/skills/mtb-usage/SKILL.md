@@ -92,7 +92,13 @@ catalogue; each has its own "拡張: <name>" chapter in `mtb llm`.
 ```bash
 mtb extensions list                  # which extensions are loaded
 mtb extensions check <name>          # does this MT have the plugin behind it?
+mtb extensions search [words]        # what the catalogs offer
+mtb extensions install <name>        # also owner/repo@ref, a git URL or a local directory
+mtb version                          # mtb, the extensions, and the license of paid ones
 ```
+
+Paid extensions (mtb-pro and others) need a license: the user activates it with
+`mtb license activate`, which signs in in the browser. Do not do that for them.
 
 `mtb plugins` operates MT's own plugins; `mtb extensions` manages mtb's — they
 are different things.
@@ -330,6 +336,9 @@ representative ones rather than dozens of links.
 | 403 `Forbidden` with no message | The site's Data API is off (every new site starts that way); not a role problem |
 | 404 `Unknown endpoint` | `mtb profile show` — the base URL is probably wrong, or that MT lacks the endpoint |
 | 404 `Unknown endpoint` from an extension's command | The MT plugin behind it is missing: `mtb extensions check <name>` |
+| Exit code 9 from an extension's command (mtb-pro and other paid ones) | No license, it expired, or it could not be renewed offline. Nothing was sent. See why with `mtb license status`; ask the user to run `mtb license activate` (it signs in in the browser, where they can start a trial or buy). Never activate or buy on their behalf. In CI, a CI token goes in `MTB_LICENSE` |
+| `mtb extensions install` asks for confirmation / fails without a terminal | The source is not the official catalog. Add `--yes` only for a source the user named |
+| "does not exist or you cannot see it" when installing | Usually a private repository without credentials: `GITHUB_TOKEN`, `GH_TOKEN` or `gh auth login` for GitHub; git's SSH keys elsewhere |
 | 404 with another message (`Site not found` …) | The endpoint exists; the ID or site is wrong |
 | 405 | Retry with `--method-override` (a proxy is blocking PUT/DELETE) |
 | HTML instead of JSON | Same as 404: the base URL points at the admin screen |

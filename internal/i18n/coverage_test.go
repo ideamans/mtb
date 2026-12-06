@@ -23,6 +23,7 @@ var userFacing = []string{
 	"internal/prompt",
 	"internal/spec",
 	"internal/extension",
+	"internal/catalog",
 	"cmd/mtb",
 }
 

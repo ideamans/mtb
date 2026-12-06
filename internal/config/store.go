@@ -201,6 +201,14 @@ func (s *Store) Resolve(o Overrides) (*Resolved, error) {
 	return r, nil
 }
 
+// ReadFile は設定ディレクトリのファイルをそのまま読みます（利用権のトークンなど）。
+func (s *Store) ReadFile(name string) ([]byte, error) { return s.storage.Read(name) }
+
+// WriteFile は設定ディレクトリにファイルを書きます。
+func (s *Store) WriteFile(name string, data []byte, mode fs.FileMode) error {
+	return s.storage.Write(name, data, mode)
+}
+
 // Env は Store が使っている環境変数の読み取りを返します。
 // 認証情報以外の環境変数（MTB_PASSWORD など）をコマンド側が読むために使います。
 func (s *Store) Env(key string) string { return s.env(key) }

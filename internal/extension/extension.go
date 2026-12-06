@@ -58,6 +58,50 @@ type Manifest struct {
 	Spec         string `json:"spec,omitempty"`
 	LLM          string `json:"llm,omitempty"`
 	ClaudePlugin string `json:"claudePlugin,omitempty"`
+	// Contributes は、拡張が mtb 本体に足す宣言です（コマンドの別名・mtb version の1行）。
+	Contributes *Contributes `json:"contributes,omitempty"`
+}
+
+// Contributes は拡張が本体に足すものです。コードは走らず、本体が決めた口にだけ差し込みます。
+type Contributes struct {
+	// Commands はコマンドの別名です（mtb pro activate → mtb license activate）。
+	Commands []*Alias `json:"commands,omitempty"`
+	// About は mtb version に出す1行です。{extension.name}・{extension.version}・
+	// {license.status}・{license.email}・{license.expires} を埋めます。
+	About string `json:"about,omitempty"`
+}
+
+// Alias はコマンドの別名1つです。Command が足す名前、Run が本体の手書きコマンドです。
+type Alias struct {
+	Command []string `json:"command"`
+	Run     []string `json:"run"`
+	Short   string   `json:"short,omitempty"`
+	ShortJa string   `json:"shortJa,omitempty"`
+}
+
+// Describe は表示言語に合わせた1行です。
+func (a *Alias) Describe() string {
+	if a.ShortJa == "" {
+		return a.Short
+	}
+	return i18n.T(a.ShortJa, a.Short)
+}
+
+// AliasTargets は別名の行き先にしてよい本体のコマンドです。
+// 拡張が本体の任意のコマンド（DELETE など）に別名を付けられると、名前で取り違えを誘えるので絞る。
+var AliasTargets = [][]string{
+	{"license", "activate"},
+	{"license", "status"},
+	{"license", "deactivate"},
+}
+
+func allowedTarget(run []string) bool {
+	for _, t := range AliasTargets {
+		if strings.Join(t, " ") == strings.Join(run, " ") {
+			return true
+		}
+	}
+	return false
 }
 
 // Requires は拡張が動くのに要る MT 側の条件です。
@@ -67,6 +111,11 @@ type Requires struct {
 	// Endpoints は MT の /endpoints に現れるはずのエンドポイント ID です。
 	// mtb extensions check がこれでサーバ側の有無を確かめます。
 	Endpoints []string `json:"endpoints,omitempty"`
+	// License は、この拡張のコマンドに要る利用権の製品名です（例: mtb-pro）。
+	// 書いてあれば、コマンドを送る前に手元のトークンを確かめます（internal/license）。
+	License string `json:"license,omitempty"`
+	// MTB は、この拡張が動く mtb の最低の版です（例: 0.4.0）。
+	MTB string `json:"mtb,omitempty"`
 }
 
 // MTPlugin は MT プラグイン1つです。
@@ -201,6 +250,22 @@ func (m *Manifest) validate() error {
 	}
 	if m.Requires != nil && m.Requires.MTPlugin != nil && m.Requires.MTPlugin.Name == "" {
 		return fmt.Errorf(i18n.T("拡張 %s の requires.mtPlugin に name がありません", "requires.mtPlugin of extension %s has no name"), m.Name)
+	}
+	if m.Requires != nil && m.Requires.MTB != "" && ParseVersion(m.Requires.MTB) == nil {
+		return fmt.Errorf(i18n.T("拡張 %s の requires.mtb %q は版の形（0.4.0）で書いてください", "extension %s: requires.mtb %q must be a version such as 0.4.0"), m.Name, m.Requires.MTB)
+	}
+	if c := m.Contributes; c != nil {
+		for _, a := range c.Commands {
+			if a == nil || len(a.Command) == 0 {
+				return fmt.Errorf(i18n.T("拡張 %s の contributes.commands に command の無いものがあります", "extension %s: an entry of contributes.commands has no command"), m.Name)
+			}
+			if !allowedTarget(a.Run) {
+				return fmt.Errorf(i18n.T(
+					"拡張 %s の別名 %s の行き先 %q には使えません（使えるのは license activate・status・deactivate）",
+					"extension %s: alias %s cannot run %q (allowed: license activate, status, deactivate)"),
+					m.Name, strings.Join(a.Command, " "), strings.Join(a.Run, " "))
+			}
+		}
 	}
 	for _, p := range []string{m.Spec, m.LLM, m.ClaudePlugin} {
 		if p != "" && (path.IsAbs(p) || strings.HasPrefix(path.Clean(p), "..")) {

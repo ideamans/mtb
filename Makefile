@@ -3,6 +3,11 @@ BINARY_NAME=mtb
 build:
 	go build -o $(BINARY_NAME) ./cmd/mtb
 
+# 開発版: id.mtbcli.com のサンドボックス（Stripe のテストのカード）で発行した利用権のトークンも受け付ける。
+# 配布しないこと（リリース版は goreleaser で作り、これを入れない）
+build-dev:
+	go build -ldflags "-X github.com/ideamans/mtb/internal/license.AcceptTest=1" -o $(BINARY_NAME) ./cmd/mtb
+
 install: build
 	cp $(BINARY_NAME) /usr/local/bin/
 
@@ -30,4 +35,4 @@ clean:
 	rm -f $(BINARY_NAME)
 	rm -rf dist/
 
-.PHONY: build install generate spec test check clean
+.PHONY: build build-dev install generate spec test check clean

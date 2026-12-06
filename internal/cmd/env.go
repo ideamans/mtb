@@ -13,6 +13,8 @@ import (
 	"github.com/ideamans/mtb/internal/api"
 	"github.com/ideamans/mtb/internal/config"
 	"github.com/ideamans/mtb/internal/extension"
+	"github.com/ideamans/mtb/internal/fetch"
+	"github.com/ideamans/mtb/internal/license"
 	"github.com/ideamans/mtb/internal/logs"
 	"github.com/ideamans/mtb/internal/prompt"
 	"github.com/ideamans/mtb/internal/selfupdate"
@@ -76,6 +78,11 @@ type Env struct {
 	SelfFS selfupdate.FS
 	// GOOS・GOARCH は落とす配布物を選ぶための OS と CPU です。空なら動いているもの。
 	GOOS, GOARCH string
+	// License はライセンスの有効化が OS に触れる口です（マシンの識別子・ブラウザ・待ち受け）。
+	// nil なら mtb license activate は使えず、マシンの照合もしません。
+	License license.System
+	// Fetch は拡張とカタログを Git から取ってくる口です。
+	Fetch fetch.Fetcher
 	// DotEnvPath は読み込んだ .env の場所です。読んでいなければ空。
 	// 表示のためだけに持ちます（mtb profile show）。
 	DotEnvPath string
@@ -139,6 +146,8 @@ func DefaultEnv() (*Env, error) {
 		return os.ReadFile(name)
 	}
 	env.RemoveAll = os.RemoveAll
+	env.License = license.OSSystem{}
+	env.Fetch = &fetch.OS{Getenv: environ}
 	env.Executable = selfupdate.Executable
 	env.SelfFS = selfupdate.OSFS{}
 	// ログは本人だけが読める権限で作る（送った値が残るため）。ロックと圧縮は logs.OSFS が受け持つ

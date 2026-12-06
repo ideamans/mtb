@@ -26,7 +26,7 @@ import (
 // plugins/mtb/.claude-plugin/plugin.json の version と
 // 一致していることをテストが、git タグと一致していることをリリース
 // ワークフローが検査します。
-const PluginVersion = "0.3.1"
+const PluginVersion = "0.4.0"
 
 // Version はビルド時に -ldflags で上書きされるバージョン文字列です。
 var Version = PluginVersion
@@ -69,6 +69,9 @@ type App struct {
 	// loadedExtensions はツリーに足せた拡張、extensionErrors は足せなかった理由です。
 	loadedExtensions []*extension.Extension
 	extensionErrors  []error
+
+	// machine はマシンの指紋（一度だけ調べる）
+	machine *string
 
 	// 手元のログ（監査ログと動作ログ）の状態
 	logState
@@ -154,6 +157,8 @@ func New(env *Env, args ...string) *App {
 		a.newHistoryCmd(),
 		a.newLogsCmd(),
 		a.newUpgradeCmd(),
+		a.newLicenseCmd(),
+		a.newVersionCmd(),
 	)
 	a.addGeneratedCommands()
 	a.addTemplateSyncCommands()
