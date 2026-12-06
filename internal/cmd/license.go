@@ -651,9 +651,7 @@ func (a *App) newLicenseStatusCmd() *cobra.Command {
 				b, _ := json.MarshalIndent(st, "", "  ")
 				fmt.Fprintln(a.env.Out, string(b))
 			} else if !st.Set {
-				fmt.Fprintln(a.env.Out, i18n.T(
-					"ライセンスは有効になっていません。mtb license activate で有効にしてください。",
-					"No license is active. Activate one with: mtb license activate"))
+				// 理由はエラー（終了コード 9）で1回だけ伝える
 			} else {
 				if st.Email != "" {
 					fmt.Fprintf(a.env.Out, i18n.T("アドレス: %s\n種類: %s\n", "Address: %s\nType: %s\n"), st.Email, st.Type)
@@ -682,7 +680,9 @@ func (a *App) newLicenseStatusCmd() *cobra.Command {
 				}
 			}
 			if !st.Set {
-				return &licenseError{a.licenseMessage("mtb-pro", nil, license.ErrMissing)}
+				return &licenseError{i18n.T(
+					"ライセンスは有効になっていません。mtb license activate で有効にしてください（ブラウザで id.mtbcli.com にサインインします。試用もできます）。",
+					"No license is active. Activate one with: mtb license activate (signs in at id.mtbcli.com in your browser; a trial is available).")}
 			}
 			if problem != nil {
 				return &licenseError{st.Problem}
