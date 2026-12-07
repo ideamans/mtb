@@ -630,8 +630,8 @@ func (a *App) newExtensionsUpdateCmd() *cobra.Command {
 				if rec == nil {
 					if len(args) == 1 {
 						return &usageError{fmt.Errorf(i18n.T(
-							"拡張 %s は入れた元が分かりません（手元のディレクトリから入れたもの）。mtb extensions install で入れ直してください",
-							"extension %s has no record of where it came from (copied from a local directory); reinstall it with mtb extensions install"), e.Name)}
+							"拡張 %s は入れた元が分かりません（手元のディレクトリから入れたもの）。mtb extensions install %s --force で入れ直してください",
+							"extension %s has no record of where it came from (copied from a local directory); reinstall it with mtb extensions install %s --force"), e.Name, e.Name)}
 					}
 					continue
 				}

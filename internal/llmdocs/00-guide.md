@@ -1158,6 +1158,8 @@ mtb version                              # mtb と拡張の版・有料の拡張
   生成コマンド、`mtb extensions` は mtb 自身の拡張の管理
 - 名前がぶつかる拡張は**丸ごと読み込まない**（警告が標準エラーに毎回出る）。
   一部だけ入ることはない
+- **手元のディレクトリから入れた拡張は `update` できない**（入れた元の記録が無い）。カタログの版へ移すには
+  `mtb extensions install <名前> --force`。`--force` なしの install は「もう入っている」で止まる
 - 開発中の拡張は `MTB_EXTENSIONS_PATH`（`:` 区切りのディレクトリ）で入れずに読める。
   インストール済みの同名のものより優先される。`mtb extensions validate <dir>` で検査できる
   （`--strict` で同梱の Claude Code のプラグインの版と書式も失敗にする）
