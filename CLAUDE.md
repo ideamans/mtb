@@ -9,7 +9,7 @@ v0.1.0 のアーカイブだけ旧名）。main パッケージは `cmd/mtb` に
 
 **リポジトリは public（MIT。2026-11-06 に公開）。** 配布はバイナリが GitHub Releases と
 bin.ideamans.com（カテゴリ `mtb`。インストールスクリプト `install/mtb.sh`）、
-プラグインが `ideamans/claude-public-plugins`。エージェント向けの資料は
+プラグインがマーケットプレイス `mtbcli`（`ideamans/mtb-extensions`。当面 `ideamans/claude-public-plugins` にも二重に載せる）。エージェント向けの資料は
 `internal/llmdocs/00-guide.md` を厚くして `mtb llm` 一本で完結させている。
 
 実在の MT サイトの記事・ページ・テンプレートを書き換える。DELETE は取り消せない。

@@ -13,8 +13,12 @@
 
 ## Registering in the marketplace (first release only)
 
-The repository is public, so the entry goes in the public marketplace
+The official marketplace is `mtbcli` (`.claude-plugin/marketplace.json` in
+`ideamans/mtb-extensions`, next to the extension catalog; added 2026-12-07).
+For now the plugin is also listed in the public marketplace
 `ideamans/claude-public-plugins` (marketplace name `ideamans-plugins`).
+The entries point at the default branch, so a release needs no marketplace
+change; only a changed description or keywords has to be copied to both.
 It used to be in `ideamans/claude-private-plugins` while the repository was
 private; that entry was removed when the repository went public (2026-11-06).
 
@@ -32,8 +36,8 @@ private; that entry was removed when the repository went public (2026-11-06).
 ## Verifying the published result
 
 ```
-/plugin marketplace add ideamans/claude-public-plugins
-/plugin install mtb@ideamans-plugins
+/plugin marketplace add ideamans/mtb-extensions
+/plugin install mtb@mtbcli
 /mtb-usage
 ```
 

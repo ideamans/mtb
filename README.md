@@ -813,9 +813,13 @@ Claude Code ではプラグインを導入すると6つのスキルが使えま�
 書かず `references/` に置いてあり、必要なものだけを開く形にしています。
 
 ```
-/plugin marketplace add ideamans/claude-public-plugins
-/plugin install mtb@ideamans-plugins
+/plugin marketplace add ideamans/mtb-extensions
+/plugin install mtb@mtbcli
+/plugin install mtb-pro@mtbcli   # mtb Pro を使うとき
 ```
+
+マーケットプレイス `mtbcli` は mtb の公式の入手先（拡張のカタログと同じ `ideamans/mtb-extensions`）です。
+これまでの `mtb@ideamans-plugins`（`ideamans/claude-public-plugins`）にも当面は載せたままにしています。
 
 同じスキルは Copilot や Cursor など Agent Skills 対応ホストでも使えます。
 
