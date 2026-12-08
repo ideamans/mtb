@@ -70,8 +70,8 @@ func TestUntrustedKeyTellsWhatToDo(t *testing.T) {
 	}
 	for name, c := range map[string]struct{ tok, want, not string }{
 		"知らない本番の鍵（mtb が古い）": {sign("l9"), "mtb upgrade", "mtb license activate"},
-		"サンドボックスの鍵":        {sign("t9"), "サンドボックス", "mtb upgrade"},
-		"知っている鍵で署名が違う":     {sign("k"), "mtb license activate", "mtb upgrade"},
+		"サンドボックスの鍵":         {sign("t9"), "サンドボックス", "mtb upgrade"},
+		"知っている鍵で署名が違う":      {sign("k"), "mtb license activate", "mtb upgrade"},
 	} {
 		h := proHarness(t, withEnvVars(map[string]string{"MTB_LICENSE": c.tok}))
 		err := updateAuthor(h)
