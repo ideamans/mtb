@@ -11,7 +11,7 @@
 // ネットにはつながりません。約束の正は harness の plans/extension-catalog-and-pro-subscription.md の 8章、
 // 発行側の実装は mtb studio の app/account。
 //
-// 鍵は2つあります。本番（l1）はいつでも信用し、サンドボックス（t1。Stripe のテストのカードで手に入る）は、
+// 鍵は2つあります。本番（l1）はいつでも信用し、サンドボックス（t2。2026-12-08 に t1 から入れ替えた。Stripe のテストのカードで手に入る）は、
 // ビルド時に AcceptTest を "1" にした開発版だけが信用します。リリース版がテストのトークンを受け付けると、
 // 誰でも無料で使えてしまうためです。
 package license
@@ -43,7 +43,7 @@ const (
 	TypeStudio = "studio"
 )
 
-// AcceptTest が "1" なら、サンドボックスの鍵（t1）も信用します。
+// AcceptTest が "1" なら、サンドボックスの鍵（t2）も信用します。
 // 開発版のビルドだけが -ldflags で入れます（リリースの goreleaser は入れない）。
 var AcceptTest = ""
 
@@ -52,7 +52,7 @@ var keys = map[string]string{
 }
 
 var testKeys = map[string]string{
-	"t1": "PDaPLcRET+x3RD+iRxlQRqHf6D6oBP00xeY0xG+bndY=",
+	"t2": "fKLjL9MGIyO0Sg/FXJvmuupOFr0S0vZML+rn2EEb8hA=",
 }
 
 // Ent は製品1つ分のライセンスです。

@@ -64,7 +64,7 @@ v1〜v6 の定義も読み、各操作に `since` を付ける（v7 は旧版の
   に絞る。広げるなら「拡張が名前で取り違えを誘えないか」を考えてから
 - **有料の拡張のライセンス**は `internal/license`（`mtblic1` のトークン・端末の鍵・マシンの指紋）と `internal/cmd/license.go`
   （有効化・自動延長）。約束の正は harness の `plans/extension-catalog-and-pro-subscription.md` の 8章で、発行側は
-  studio の `app/account`。**片側だけ変えない。** 埋め込みの公開鍵（l1・t1）は Secret Manager の秘密鍵と突き合わせ済み。
+  studio の `app/account`。**片側だけ変えない。** 埋め込みの公開鍵（l1・t2。t2 は 2026-12-08 に t1 から入れ替えた）は Secret Manager の秘密鍵と突き合わせ済み。
   ブラウザ・待ち受け・マシンの識別子は `Env.License`（`license.System`）越し
 - **「プラグイン」と呼ばない。** トップレベルの `plugins`（別名 `plugin`）が
   MT のプラグインを操作する生成コマンドとしてすでにある

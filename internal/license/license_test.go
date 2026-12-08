@@ -134,7 +134,7 @@ func TestEmbeddedKeys(t *testing.T) {
 	if _, ok := Trusted()["l1"]; !ok {
 		t.Error("l1 missing")
 	}
-	if _, ok := Trusted()["t1"]; ok && AcceptTest != "1" {
-		t.Error("t1 must not be trusted by release builds")
+	if _, ok := Trusted()["t2"]; ok && AcceptTest != "1" {
+		t.Error("t2 must not be trusted by release builds")
 	}
 }
