@@ -1165,6 +1165,9 @@ mtb version                              # mtb と拡張の版・有料の拡張
   （`--strict` で同梱の Claude Code のプラグインの版と書式も失敗にする）
 - 拡張は JSON と Markdown だけで、**コードは走らない**。拡張に Claude Code の
   プラグインが同梱されていれば `mtb extensions show` がその場所を示す
+- **Claude Code のプラグインの公式の入手先はマーケットプレイス `mtbcli`**（`/plugin marketplace add ideamans/mtb-extensions`。
+  `mtb@mtbcli`・`mtb-pro@mtbcli`）。前からの `mtb@ideamans-plugins` も同じものが入る。プラグインを入れるのは利用者の操作で、
+  エージェントは案内だけする
 - **入れ方とカタログ。** カタログは `mtb-catalog.json` を根に置いた Git のリポジトリで、公式 `ideamans` は最初から登録済み
   （`mtb extensions catalog add|list|update|remove`）。`search` は取ってきた中身を見るだけなので、新しいものは先に
   `mtb extensions catalog update`。**公式以外から入れるときは確認が出る**——対話できない環境では `--yes` が要るが、
