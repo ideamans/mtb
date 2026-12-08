@@ -23,6 +23,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 )
@@ -53,6 +54,48 @@ var keys = map[string]string{
 
 var testKeys = map[string]string{
 	"t2": "fKLjL9MGIyO0Sg/FXJvmuupOFr0S0vZML+rn2EEb8hA=",
+}
+
+// revokedKeys は失効させた鍵です（漏れた鍵など）。この鍵のトークンは「mtb を更新して」ではなく
+// 「有効にし直して」を促します（新しい mtb でも使えないため）。公開鍵は keys から消し、kid だけをここに残す。
+var revokedKeys = map[string]bool{}
+
+// KeyState はトークンの鍵（kid）を、この mtb がどう扱うかです。
+type KeyState int
+
+const (
+	// KeyTrusted は信用している鍵です。
+	KeyTrusted KeyState = iota
+	// KeyTest はサンドボックスの鍵で、このビルド（リリース版）は信用しません。
+	KeyTest
+	// KeyRevoked は失効させた鍵です（有効にし直す）。
+	KeyRevoked
+	// KeyUnknown はこの mtb が知らない鍵です（id.mtbcli.com が新しい鍵で署名した。mtb を更新する）。
+	KeyUnknown
+)
+
+// KeyStateOf は kid の扱いです。
+func KeyStateOf(kid string) KeyState {
+	if _, ok := Trusted()[kid]; ok {
+		return KeyTrusted
+	}
+	if revokedKeys[kid] {
+		return KeyRevoked
+	}
+	if _, ok := testKeys[kid]; ok || strings.HasPrefix(kid, "t") {
+		return KeyTest
+	}
+	return KeyUnknown
+}
+
+// TrustedKids は信用している鍵の kid です（名前順）。id.mtbcli.com に送り、そのどれかで署名してもらう。
+func TrustedKids() []string {
+	out := make([]string, 0, len(keys)+len(testKeys))
+	for kid := range Trusted() {
+		out = append(out, kid)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // Ent は製品1つ分のライセンスです。

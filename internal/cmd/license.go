@@ -56,6 +56,14 @@ func (e *licenseError) Error() string { return e.msg }
 // errDeviceRevoked は id.mtbcli.com でこの端末が外されたことです。
 var errDeviceRevoked = errors.New("license: device revoked")
 
+// errUpgradeRequired は id.mtbcli.com が「この mtb の知っている鍵ではもう発行できない」と返したことです（426）。
+// 鍵の入れ替えのあと、古い mtb に起きる。直すのは mtb upgrade（有効にし直しても同じ）。
+type errUpgradeRequired struct{ minVersion string }
+
+func (e *errUpgradeRequired) Error() string {
+	return "license: upgrade required (" + e.minVersion + ")"
+}
+
 // errOffline は延長しようとして id.mtbcli.com につながらなかったことです。
 type errOffline struct{ err error }
 
@@ -172,6 +180,12 @@ func (a *App) currentLicense(product string, network bool) (*license.Claims, err
 			c, err, claims = nc, nil, nc
 		case errors.Is(rerr, errDeviceRevoked):
 			return claims, rerr
+		case isUpgradeRequired(rerr):
+			if err != nil {
+				return claims, rerr
+			}
+			// まだ期限内なら使えるが、切れる前に更新してもらう
+			fmt.Fprintln(a.env.Err, i18n.T("注意: ", "Note: ")+a.upgradeMessage(rerr))
 		case err != nil:
 			return claims, &errOffline{rerr}
 		default:
@@ -188,8 +202,9 @@ func (a *App) currentLicense(product string, network bool) (*license.Claims, err
 }
 
 type idErrorBody struct {
-	Error string `json:"error"`
-	Code  string `json:"code"`
+	Error      string `json:"error"`
+	Code       string `json:"code"`
+	MinVersion string `json:"minVersion"`
 }
 
 // idCall は id.mtbcli.com の API を JSON で呼びます。2xx でなければ本文の error を返します。
@@ -216,6 +231,9 @@ func (a *App) idCall(ctx context.Context, method, path string, in, out any) (int
 		_ = json.Unmarshal(raw, &e)
 		if e.Code == "device_revoked" || e.Code == "unknown_device" {
 			return resp.StatusCode, errDeviceRevoked
+		}
+		if e.Code == "upgrade_required" {
+			return resp.StatusCode, &errUpgradeRequired{e.MinVersion}
 		}
 		msg := e.Error
 		if msg == "" {
@@ -246,7 +264,7 @@ func (a *App) refreshLicense(tok string, c *license.Claims) (*license.Claims, er
 		Token string `json:"token"`
 	}
 	if _, err := a.idCall(context.Background(), http.MethodPost, "/api/cli/refresh",
-		map[string]any{"token": tok, "ts": ts, "sig": base64.RawURLEncoding.EncodeToString(sig)}, &out); err != nil {
+		map[string]any{"token": tok, "ts": ts, "sig": base64.RawURLEncoding.EncodeToString(sig), "kids": trustedKids(), "mtb": Version}, &out); err != nil {
 		return nil, err
 	}
 	return a.storeToken(out.Token)
@@ -347,16 +365,65 @@ func (a *App) licenseMessage(product string, c *license.Claims, err error) strin
 		return i18n.T(
 			"このトークンは別の端末で有効にしたものです。この端末で mtb license activate を実行してください。",
 			"This token was activated on another device. Run mtb license activate on this one.")
+	case isUpgradeRequired(err):
+		return a.upgradeMessage(err)
 	case errors.Is(err, license.ErrUntrusted):
+		switch license.KeyStateOf(c.Kid) {
+		case license.KeyTest:
+			return i18n.T(
+				"このトークンはサンドボックス（テスト）の鍵で署名されていて、リリース版の mtb では使えません。本番の id.mtbcli.com で mtb license activate を実行してください。",
+				"This token is signed with the sandbox (test) key, which release builds of mtb do not accept. Run mtb license activate against the production id.mtbcli.com.")
+		case license.KeyRevoked:
+			return fmt.Sprintf(i18n.T(
+				"このトークンの鍵（%s）は失効しました。mtb license activate で有効にし直してください。",
+				"The key of this token (%s) has been revoked. Activate again with: mtb license activate"), c.Kid)
+		default:
+			return fmt.Sprintf(i18n.T(
+				"このトークンは、この mtb（%s）がまだ知らない鍵（%s）で署名されています。mtb upgrade で mtb を更新してください（有効にし直す必要はありません）。",
+				"This mtb (%s) does not know the key this token is signed with (%s) yet. Update mtb with: mtb upgrade (no need to activate again)."), Version, c.Kid)
+		}
+	case errors.Is(err, license.ErrSignature):
 		return i18n.T(
-			"このトークンは id.mtbcli.com の本番の鍵で署名されていません（サンドボックスのトークンは、リリース版の mtb では使えません）。",
-			"This token is not signed with id.mtbcli.com's production key (sandbox tokens do not work with release builds of mtb).")
+			"ライセンスのトークンの署名が合いません（壊れているか、書き換えられています）。mtb license activate で有効にし直してください。",
+			"The license token's signature does not match (it is damaged or was altered). Activate again with: mtb license activate")
 	default:
 		return fmt.Sprintf(i18n.T(
 			"ライセンスのトークンを確かめられません（形か署名が違います: %v）。mtb license activate で有効にし直してください。",
 			"Cannot verify the license token (wrong format or signature: %v). Activate again with: mtb license activate"),
 			err)
 	}
+}
+
+// trustedKids は信用している鍵の kid です（名前順。id.mtbcli.com に送る）。
+func trustedKids() []string {
+	out := []string{}
+	for kid := range trustedLicenseKeys() {
+		out = append(out, kid)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func isUpgradeRequired(err error) bool {
+	var u *errUpgradeRequired
+	return errors.As(err, &u)
+}
+
+// upgradeMessage は「mtb を更新して」の文言です（id.mtbcli.com の鍵が新しくなり、この mtb では確かめられない）。
+func (a *App) upgradeMessage(err error) string {
+	var u *errUpgradeRequired
+	min := ""
+	if errors.As(err, &u) && u.minVersion != "" {
+		min = u.minVersion
+	}
+	if min == "" {
+		return fmt.Sprintf(i18n.T(
+			"id.mtbcli.com のライセンスの鍵が新しくなり、この mtb（%s）では確かめられません。mtb upgrade で mtb を更新してから、もう一度実行してください（有効にし直す必要はありません）。",
+			"id.mtbcli.com now signs licenses with a newer key that this mtb (%s) cannot verify. Update mtb with mtb upgrade and run it again (no need to activate again)."), Version)
+	}
+	return fmt.Sprintf(i18n.T(
+		"id.mtbcli.com のライセンスの鍵が新しくなり、この mtb（%s）では確かめられません。mtb upgrade で %s 以降に更新してから、もう一度実行してください（有効にし直す必要はありません）。",
+		"id.mtbcli.com now signs licenses with a newer key that this mtb (%s) cannot verify. Update mtb to %s or later with mtb upgrade and run it again (no need to activate again)."), Version, min)
 }
 
 func (a *App) newLicenseCmd() *cobra.Command {
@@ -464,6 +531,9 @@ func (a *App) newLicenseActivateCmd() *cobra.Command {
 				q.Set("mid", m)
 			}
 			q.Set("products", strings.Join(products, ","))
+			// 信用している鍵（id.mtbcli.com はこの中から署名の鍵を選ぶ。どれも知らなければ「mtb upgrade」を出す）
+			q.Set("kids", strings.Join(trustedKids(), ","))
+			q.Set("mtb", Version)
 
 			paste := noBrowser || a.env.getenv("SSH_CONNECTION") != ""
 			var tok string
@@ -471,6 +541,9 @@ func (a *App) newLicenseActivateCmd() *cobra.Command {
 				tok, err = a.activatePaste(q)
 			} else {
 				tok, err = a.activateLoopback(cmd.Context(), q)
+			}
+			if isUpgradeRequired(err) {
+				return &licenseError{a.upgradeMessage(err)}
 			}
 			if err != nil {
 				return err
@@ -534,6 +607,9 @@ func (a *App) activateLoopback(ctx context.Context, q url.Values) (string, error
 	if err != nil {
 		return "", fmt.Errorf(i18n.T("ブラウザからの戻りを待てませんでした: %w", "did not hear back from the browser: %w"), err)
 	}
+	if got.Get("error") == "upgrade_required" {
+		return "", &errUpgradeRequired{got.Get("min_version")}
+	}
 	if e := got.Get("error"); e != "" {
 		return "", fmt.Errorf(i18n.T("有効化を取りやめました（%s）", "activation was cancelled (%s)"), e)
 	}
@@ -543,7 +619,7 @@ func (a *App) activateLoopback(ctx context.Context, q url.Values) (string, error
 	var out struct {
 		Token string `json:"token"`
 	}
-	if _, err := a.idCall(ctx, http.MethodPost, "/api/cli/token", map[string]string{"code": got.Get("code"), "codeVerifier": verifier}, &out); err != nil {
+	if _, err := a.idCall(ctx, http.MethodPost, "/api/cli/token", map[string]any{"code": got.Get("code"), "codeVerifier": verifier, "kids": trustedKids(), "mtb": Version}, &out); err != nil {
 		return "", err
 	}
 	return out.Token, nil
