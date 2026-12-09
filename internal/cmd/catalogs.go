@@ -550,6 +550,16 @@ func (a *App) installFromGit(ctx context.Context, r *resolved, force, update boo
 		}
 	}
 	sort.Strings(names)
+	// 書く先を先に全部確かめる（消してから途中で断ると、入っていたものまで失う）。
+	// 取ってくる時点でも見ているが、手元のディレクトリや別の Fetcher から来た名前も通るので、ここでも見る
+	paths := make(map[string]string, len(names))
+	for _, rel := range names {
+		p, err := fetch.SafeJoin(dest, rel)
+		if err != nil {
+			return nil, fmt.Errorf(i18n.T("拡張 %s は入れられません: %w", "cannot install extension %s: %w"), e.Name, err)
+		}
+		paths[rel] = p
+	}
 	if a.g.dryRun {
 		fmt.Fprintf(a.env.Out, i18n.T("%s へ %d 個のファイルを書きます（%s %s。--dry-run）\n", "would write to %s: %d files (%s %s, --dry-run)\n"), dest, len(names), e.Name, e.Version)
 		return nil, nil
@@ -558,7 +568,7 @@ func (a *App) installFromGit(ctx context.Context, r *resolved, force, update boo
 		return nil, err
 	}
 	for _, rel := range names {
-		if err := a.env.WriteFile(filepath.Join(dest, filepath.FromSlash(rel)), snap.Files[rel]); err != nil {
+		if err := a.env.WriteFile(paths[rel], snap.Files[rel]); err != nil {
 			return nil, err
 		}
 	}

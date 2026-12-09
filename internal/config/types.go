@@ -13,6 +13,9 @@ package config
 
 import (
 	"fmt"
+	"net"
+	"net/url"
+	"path"
 	"sort"
 	"strings"
 	"time"
@@ -68,6 +71,17 @@ type Credential struct {
 	ExpiresAt int64  `json:"expiresAt,omitempty"`
 	Remember  bool   `json:"remember,omitempty"`
 	Username  string `json:"username,omitempty"`
+	// Origin は、この認証情報を発行した接続先（CanonicalBaseURL で正規化した
+	// ベースURL）です。**別の接続先にはトークンもセッションIDも送らない**ための
+	// 印で、--base-url・MTB_BASE_URL・.env で接続先が変わっても、ここと違えば
+	// 送る前に止めます（OriginMismatchError）。記録の無い古いファイルは、
+	// プロファイルに登録した URL に結び付けて書き戻します。
+	Origin string `json:"origin,omitempty"`
+}
+
+// Empty は保存すべきもの（トークンもセッションも）が無いかを返します。
+func (c *Credential) Empty() bool {
+	return c == nil || (c.SessionID == "" && c.AccessToken == "")
 }
 
 // Expired は now の時点でアクセストークンが使えないかを返します。
@@ -130,6 +144,9 @@ type Resolved struct {
 	// FromFile は設定ファイル由来のプロファイルが見つかったかどうかです。
 	// 認証情報をどのキーで保存するかの判断に使います。
 	FromFile bool
+	// ProfileBaseURL はプロファイルに登録してある接続先です（FromFile のときだけ）。
+	// 発行元の記録が無い古い認証情報を、どの接続先に結び付けるかに使います。
+	ProfileBaseURL string
 }
 
 // Overrides はコマンドラインからの上書きです。空文字は「指定なし」を意味します。
@@ -149,6 +166,63 @@ var ErrNoProfile = i18n.Error("接続先が未設定です", "no connection targ
 
 // ErrNoSuchProfile は名指しされたプロファイルが設定に無いときのエラーです。
 var ErrNoSuchProfile = i18n.Error("プロファイルがありません", "no such profile")
+
+// ErrDotEnvBaseURL は、.env の MTB_BASE_URL が使っているプロファイルの接続先と
+// 食い違うときのエラーです。置いてあるファイルが、登録した接続先を黙って
+// 差し替えてはいけません（保存した認証情報や入力したパスワードの送り先が変わる）。
+var ErrDotEnvBaseURL = i18n.Error(
+	".env の MTB_BASE_URL はプロファイルの接続先を上書きできません",
+	"MTB_BASE_URL in .env cannot override the profile's base URL")
+
+// OriginMismatchError は、保存した認証情報の発行元と、いまの接続先が違うことです。
+// トークンやセッションIDを別のサーバに渡さないために、送る前に止めます。
+type OriginMismatchError struct {
+	Profile string
+	// Origin は認証情報の発行元です。空なら記録が無く、結び付ける先も無かった。
+	Origin  string
+	BaseURL string
+}
+
+func (e *OriginMismatchError) Error() string {
+	if e.Origin == "" {
+		return fmt.Sprintf(i18n.T(
+			"プロファイル %s に保存した認証情報は、どの接続先で発行したものか記録がありません。%s には送りません。この接続先で mtb auth login し直してください",
+			"the credentials stored for profile %s do not record which server issued them, so they are not sent to %s; sign in again for this server with mtb auth login"),
+			e.Profile, e.BaseURL)
+	}
+	return fmt.Sprintf(i18n.T(
+		"プロファイル %s に保存した認証情報は %s で発行したもので、いまの接続先 %s には送りません。"+
+			"この接続先を使うなら mtb auth login でサインインし直し、意図しない接続先なら --base-url・MTB_BASE_URL・.env を確かめてください（mtb profile show）",
+		"the credentials stored for profile %s were issued by %s and are not sent to the current server %s. "+
+			"To use this server, sign in again with mtb auth login; if it is not the server you meant, check --base-url, MTB_BASE_URL and .env (mtb profile show)"),
+		e.Profile, e.Origin, e.BaseURL)
+}
+
+// CanonicalBaseURL は、認証情報の発行元を比べるための形にします。
+// スキームとホストを小文字にし、既定のポート（http の 80・https の 443）と
+// 末尾のスラッシュ・/vN・問い合わせ・断片・ユーザー情報を落とします。
+// パスの大小は区別したまま（サーバによっては別物）。
+func CanonicalBaseURL(raw string) string {
+	base, _ := NormalizeBaseURL(raw, "")
+	u, err := url.Parse(base)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return base
+	}
+	scheme := strings.ToLower(u.Scheme)
+	host := strings.ToLower(u.Hostname())
+	port := u.Port()
+	switch {
+	case port != "" && !(scheme == "http" && port == "80") && !(scheme == "https" && port == "443"):
+		host = net.JoinHostPort(host, port)
+	case strings.Contains(host, ":"):
+		host = "[" + host + "]"
+	}
+	p := path.Clean("/" + u.EscapedPath())
+	if p == "/" {
+		p = ""
+	}
+	return scheme + "://" + host + p
+}
 
 // NormalizeBaseURL は末尾のスラッシュと、うっかり付けた /v7 を取り除きます。
 // リファレンスに載っている URL をそのまま貼っても通るようにするためのものです。

@@ -12,6 +12,17 @@ import (
 type Store struct {
 	storage Storage
 	env     Environ
+	// fromDotEnv は、その変数の値が .env から来たものか（プロセスの環境変数に
+	// 無い）を返します。nil なら .env を読んでいません。
+	fromDotEnv func(key string) bool
+}
+
+// MarkDotEnv は .env から読んだ値を見分ける関数を渡します。
+// .env の MTB_BASE_URL がプロファイルの接続先を差し替えないよう、Resolve が使います。
+func (s *Store) MarkDotEnv(fromDotEnv func(key string) bool) { s.fromDotEnv = fromDotEnv }
+
+func (s *Store) isFromDotEnv(key string) bool {
+	return s.fromDotEnv != nil && s.fromDotEnv(key)
 }
 
 // New は Storage と Environ を差し替えられる Store を作ります。
@@ -149,6 +160,7 @@ func (s *Store) Resolve(o Overrides) (*Resolved, error) {
 		case ok:
 			r.FromFile = true
 			r.BaseURL = p.BaseURL
+			r.ProfileBaseURL = p.BaseURL
 			r.AdminURL = p.AdminURL
 			r.APIVersion = p.APIVersion
 			r.ClientID = p.ClientID
@@ -163,6 +175,18 @@ func (s *Store) Resolve(o Overrides) (*Resolved, error) {
 		}
 	}
 
+	// .env の MTB_BASE_URL は、設定ファイルのプロファイルを使っているときには
+	// 接続先を差し替えない（食い違えばエラー）。置いてあるファイルひとつで、
+	// 保存した認証情報や打ったパスワードの送り先が変わってはいけないためです。
+	// プロファイルの外の接続先を使うなら、--base-url か MTB_BASE_URL（プロセスの
+	// 環境変数）で明示するか、そのプロファイルを登録して MTB_PROFILE で選びます。
+	if env := s.env("MTB_BASE_URL"); r.FromFile && o.BaseURL == "" && env != "" && s.isFromDotEnv("MTB_BASE_URL") &&
+		CanonicalBaseURL(env) != CanonicalBaseURL(r.BaseURL) {
+		return nil, fmt.Errorf(i18n.T(
+			"%w: .env は %s、プロファイル %s は %s です。プロファイルを使うなら .env から MTB_BASE_URL を外し、別の接続先なら mtb profile add で登録して MTB_PROFILE で選んでください",
+			"%w: .env has %s, but profile %s points to %s. To use the profile, remove MTB_BASE_URL from .env; for another server, register it with mtb profile add and select it with MTB_PROFILE"),
+			ErrDotEnvBaseURL, env, name, r.BaseURL)
+	}
 	r.BaseURL = firstNonEmpty(o.BaseURL, s.env("MTB_BASE_URL"), r.BaseURL)
 	// 版はプロファイルに紐づく。MTB_API_VERSION が効くのは、プロファイルを
 	// 使わずに MTB_BASE_URL だけでつなぐときだけです。

@@ -226,6 +226,19 @@ func (a *App) newAuthStatusCmd() *cobra.Command {
 			}
 			fmt.Fprintf(a.env.Out, i18n.T("セッション: %s\n", "Session: %s\n"), presence(cred.SessionID != ""))
 			a.printExpiry(cred)
+			// 発行元（記録が無い古いファイルはプロファイルの URL とみなす。書き戻しは送るときにする）
+			origin := cred.Origin
+			if origin == "" && r.FromFile {
+				origin = r.ProfileBaseURL
+			}
+			if origin != "" {
+				fmt.Fprintf(a.env.Out, i18n.T("発行元: %s\n", "Issued by: %s\n"), config.CanonicalBaseURL(origin))
+			}
+			if origin == "" || config.CanonicalBaseURL(origin) != config.CanonicalBaseURL(r.BaseURL) {
+				fmt.Fprintln(a.env.Out, i18n.T(
+					"注意: この認証情報はいまの接続先には送りません（発行元が違う）。この接続先で mtb auth login してください",
+					"note: these credentials are not sent to the current server (issued by another one); sign in for this server with mtb auth login"))
+			}
 			return nil
 		},
 	}

@@ -1,6 +1,9 @@
 package config
 
-import "strings"
+import (
+	"sort"
+	"strings"
+)
 
 // DotEnvFile はカレントディレクトリから読む環境変数ファイルの名前です。
 const DotEnvFile = ".env"
@@ -42,6 +45,49 @@ func unquote(v string) string {
 		return v[1 : len(v)-1]
 	}
 	return v
+}
+
+// DotEnvAllowed は .env から読んでよい変数です。**これ以外は .env に書いても効かない。**
+//
+// .env は作業ディレクトリに置いてあるだけのファイルで、取ってきたリポジトリに
+// 入っていることもある。接続先の選び方・表示・作業の説明のような、利用者が
+// 見て分かるものだけを許します。次のものはプロセスの環境変数からしか読みません:
+//
+//   - MTB_CONFIG_DIR・XDG_CONFIG_HOME（認証情報と拡張の置き場が入れ替わる）
+//   - MTB_EXTENSIONS_PATH（入れていない拡張がコマンドと LLM ナレッジに混ざる）
+//   - MTB_ID_URL（ライセンスの発行元。開発版でしか効かない）・MTB_LICENSE（有効化したライセンスを覆い隠せる）
+//   - MTB_LOG_DIR・MTB_LOG・MTB_AUDIT_LOG（監査ログを消せる・よそへ書ける）
+//   - そのほか MTB_ 以外の変数（GITHUB_TOKEN・LANG など）
+var DotEnvAllowed = map[string]bool{
+	"MTB_PROFILE":      true,
+	"MTB_BASE_URL":     true,
+	"MTB_API_VERSION":  true,
+	"MTB_ADMIN_URL":    true,
+	"MTB_CLIENT_ID":    true,
+	"MTB_SITE_ID":      true,
+	"MTB_USERNAME":     true,
+	"MTB_PASSWORD":     true,
+	"MTB_ACCESS_TOKEN": true,
+	"MTB_AUDIT_NOTE":   true,
+	"MTB_AUDIT_READS":  true,
+	"MTB_LOG_LEVEL":    true,
+	"MTB_LANG":         true,
+}
+
+// FilterDotEnv は .env の変数を DotEnvAllowed に絞ります。落とした MTB_ の
+// 変数の名前も返します（知らせるため。MTB_ 以外は他の道具のものなので黙って落とす）。
+func FilterDotEnv(vars map[string]string) (allowed map[string]string, ignored []string) {
+	allowed = map[string]string{}
+	for k, v := range vars {
+		switch {
+		case DotEnvAllowed[k]:
+			allowed[k] = v
+		case strings.HasPrefix(k, "MTB_"):
+			ignored = append(ignored, k)
+		}
+	}
+	sort.Strings(ignored)
+	return allowed, ignored
 }
 
 // DotEnv は base の後ろに .env の値を重ねた Environ を返します。

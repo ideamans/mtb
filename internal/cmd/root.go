@@ -26,7 +26,7 @@ import (
 // plugins/mtb/.claude-plugin/plugin.json の version と
 // 一致していることをテストが、git タグと一致していることをリリース
 // ワークフローが検査します。
-const PluginVersion = "0.5.0"
+const PluginVersion = "0.6.0"
 
 // Version はビルド時に -ldflags で上書きされるバージョン文字列です。
 var Version = PluginVersion
@@ -244,10 +244,29 @@ func checkVersion(r *config.Resolved) error {
 }
 
 // storeTokens は解決済みプロファイルに紐づく認証情報の置き場です。
+//
+// **認証情報は発行した接続先にしか渡しません。** 保存した認証情報には発行元
+// （config.Credential.Origin）があり、いまの接続先（baseURL）と違えば
+// トークンもセッションIDも返さずに config.OriginMismatchError で止めます。
+// --base-url・MTB_BASE_URL・.env で接続先を変えたときに、別のサーバへ
+// X-MT-Authorization が飛ばないようにするためです。
 type storeTokens struct {
 	store   *config.Store
 	profile string
-	cached  *config.Credential
+	// baseURL はいまの接続先（config.CanonicalBaseURL で正規化したもの）です。
+	baseURL string
+	// bindTo は発行元の記録が無い古い認証情報を結び付ける先です（プロファイルに
+	// 登録した URL。正規化済み）。空ならプロファイルを使っていないので結び付けない。
+	bindTo string
+	cached *config.Credential
+}
+
+func newStoreTokens(store *config.Store, r *config.Resolved) *storeTokens {
+	s := &storeTokens{store: store, profile: r.Name, baseURL: config.CanonicalBaseURL(r.BaseURL)}
+	if r.FromFile && r.ProfileBaseURL != "" {
+		s.bindTo = config.CanonicalBaseURL(r.ProfileBaseURL)
+	}
+	return s
 }
 
 func (s *storeTokens) Credential() (*config.Credential, error) {
@@ -258,11 +277,29 @@ func (s *storeTokens) Credential() (*config.Credential, error) {
 	if err != nil {
 		return nil, err
 	}
+	if !c.Empty() {
+		if c.Origin == "" {
+			// 発行元を記録する前のファイル。プロファイルの URL で発行したものとみなして書き戻す
+			if s.bindTo == "" {
+				return nil, &config.OriginMismatchError{Profile: s.profile, BaseURL: s.baseURL}
+			}
+			c.Origin = s.bindTo
+			if err := s.store.PutCredential(s.profile, c); err != nil {
+				return nil, err
+			}
+		}
+		if config.CanonicalBaseURL(c.Origin) != s.baseURL {
+			return nil, &config.OriginMismatchError{Profile: s.profile, Origin: c.Origin, BaseURL: s.baseURL}
+		}
+	}
 	s.cached = c
 	return c, nil
 }
 
 func (s *storeTokens) Save(c *config.Credential) error {
+	if !c.Empty() {
+		c.Origin = s.baseURL
+	}
 	s.cached = c
 	return s.store.PutCredential(s.profile, c)
 }
@@ -287,7 +324,7 @@ func (a *App) client() (*api.Client, error) {
 	if token := a.env.Store.Env("MTB_ACCESS_TOKEN"); token != "" {
 		tokens = &api.MemoryTokenStore{Cred: &config.Credential{AccessToken: token}}
 	} else {
-		tokens = &storeTokens{store: a.env.Store, profile: r.Name}
+		tokens = newStoreTokens(a.env.Store, r)
 	}
 
 	c := &api.Client{

@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -142,17 +143,72 @@ func skip(rel string) bool {
 	return false
 }
 
+// ErrUnsafeName は、取ってきた中に書き出してはいけない名前のファイルがあったことです。
+var ErrUnsafeName = errors.New("fetch: unsafe file name")
+
+// ValidName は取ってきたファイルの相対パス（スラッシュ区切り）が、どの OS でも
+// 入れる先の中に収まる名前かを確かめます。
+//
+// path.Clean はスラッシュしか区切りとみなさないので、`..\..\x` は Clean を素通りし、
+// Windows で filepath.FromSlash を通すと親へ抜けます。だから Clean に頼らず、
+// バックスラッシュ・コロン（ドライブ名・NTFS の別ストリーム）・NUL と制御文字・
+// 絶対パス・`..` の段を名前の時点で断ります。
+func ValidName(rel string) error {
+	if rel == "" || strings.HasPrefix(rel, "/") {
+		return fmt.Errorf("%w: %q", ErrUnsafeName, rel)
+	}
+	for _, r := range rel {
+		if r == '\\' || r == ':' || r < 0x20 || r == 0x7f {
+			return fmt.Errorf("%w: %q", ErrUnsafeName, rel)
+		}
+	}
+	for _, seg := range strings.Split(rel, "/") {
+		if seg == ".." {
+			return fmt.Errorf("%w: %q", ErrUnsafeName, rel)
+		}
+	}
+	return nil
+}
+
+// SafeJoin は dest の下に rel を書き出すパスを返します。ValidName に加えて、
+// その OS での解釈（filepath.IsLocal。Windows の予約名なども）と、組み立てた
+// パスが dest の下にあることを書く直前に確かめます。
+func SafeJoin(dest, rel string) (string, error) {
+	if err := ValidName(rel); err != nil {
+		return "", err
+	}
+	local := filepath.FromSlash(path.Clean(rel))
+	if !filepath.IsLocal(local) {
+		return "", fmt.Errorf("%w: %q", ErrUnsafeName, rel)
+	}
+	p := filepath.Join(dest, local)
+	back, err := filepath.Rel(dest, p)
+	if err != nil || back == ".." || strings.HasPrefix(back, ".."+string(filepath.Separator)) || filepath.IsAbs(back) {
+		return "", fmt.Errorf("%w: %q", ErrUnsafeName, rel)
+	}
+	return p, nil
+}
+
 // within は rel を subdir の中に限って、subdir からの相対にします。
-func within(rel, subdir string) (string, bool) {
-	rel = strings.TrimPrefix(path.Clean("/"+rel), "/")
-	if rel == "" || rel == "." {
-		return "", false
+// 取り込む対象の名前が安全でなければ（ValidName）エラーにします——黙って飛ばすと、
+// 作り手の意図と違う中身が入ったことに気づけない。subdir の外のファイルは見ないので、
+// 他の場所に変わった名前があっても入れられます。
+func within(rel, subdir string) (string, bool, error) {
+	clean := strings.TrimPrefix(path.Clean("/"+rel), "/")
+	if rel == "" || clean == "" || clean == "." {
+		return "", false, nil
 	}
-	if subdir == "" {
-		return rel, true
+	if subdir != "" {
+		if !strings.HasPrefix(clean, subdir+"/") {
+			return "", false, nil
+		}
+		clean = strings.TrimPrefix(clean, subdir+"/")
 	}
-	if !strings.HasPrefix(rel, subdir+"/") {
-		return "", false
+	if err := ValidName(rel); err != nil {
+		return "", false, err
 	}
-	return strings.TrimPrefix(rel, subdir+"/"), true
+	if err := ValidName(clean); err != nil {
+		return "", false, err
+	}
+	return clean, true, nil
 }

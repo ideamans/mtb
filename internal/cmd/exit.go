@@ -21,7 +21,8 @@ const (
 	ExitOK = 0
 	// ExitError は分類できないエラーです。
 	ExitError = 1
-	// ExitAuth は未認証・認証切れ（401）です。mtb auth login をやり直す。
+	// ExitAuth は未認証・認証切れ（401）、または保存した認証情報の発行元がいまの接続先と違う
+	// （送らずに止めた）です。mtb auth login をやり直す。
 	ExitAuth = 2
 	// ExitForbidden は権限不足（403）です。リトライしても直りません。
 	ExitForbidden = 3
@@ -80,7 +81,12 @@ func ExitCode(err error) int {
 	if errors.Is(err, api.ErrNotAuthenticated) {
 		return ExitAuth
 	}
-	if errors.Is(err, config.ErrNoProfile) || errors.Is(err, config.ErrNoSuchProfile) {
+	// 保存した認証情報の発行元と接続先が違う。サインインし直せば直るので認証の失敗として扱う
+	var om *config.OriginMismatchError
+	if errors.As(err, &om) {
+		return ExitAuth
+	}
+	if errors.Is(err, config.ErrNoProfile) || errors.Is(err, config.ErrNoSuchProfile) || errors.Is(err, config.ErrDotEnvBaseURL) {
 		return ExitUsage
 	}
 

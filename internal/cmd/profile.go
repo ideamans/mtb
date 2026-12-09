@@ -265,6 +265,20 @@ func (a *App) newProfileSetCmd() *cobra.Command {
 			if cmd.Flags().Changed("api-version") && config.VersionNumber(apiVersion) < 1 {
 				return invalidVersion(apiVersion)
 			}
+			// 接続先を変えるなら、保存した認証情報は元の接続先のものとして記録しておく
+			// （発行元の記録が無い古いファイルを、新しい URL に結び付けないため）。
+			var cred *config.Credential
+			if cmd.Flags().Changed("base-url") {
+				if cred, err = a.env.Store.Credential(r.Name); err != nil {
+					return err
+				}
+				if !cred.Empty() && cred.Origin == "" {
+					cred.Origin = config.CanonicalBaseURL(r.ProfileBaseURL)
+					if err := a.env.Store.PutCredential(r.Name, cred); err != nil {
+						return err
+					}
+				}
+			}
 			changed := false
 			err = a.updateProfile(r.Name, func(p *config.Profile) {
 				if cmd.Flags().Changed("base-url") {
@@ -305,6 +319,12 @@ func (a *App) newProfileSetCmd() *cobra.Command {
 					"pass at least one flag to change (--site-id and so on)"))
 			}
 			fmt.Fprintf(a.env.Out, i18n.T("プロファイル %s を更新しました\n", "Updated profile %s\n"), r.Name)
+			if !cred.Empty() && config.CanonicalBaseURL(cred.Origin) != config.CanonicalBaseURL(a.g.baseURL) {
+				fmt.Fprintf(a.env.Err, i18n.T(
+					"注意: 保存した認証情報は %s で発行したもので、新しい接続先には送りません。mtb auth login でサインインし直してください\n",
+					"note: the stored credentials were issued by %s and are not sent to the new server; sign in again with mtb auth login\n"),
+					cred.Origin)
+			}
 			return nil
 		},
 	}

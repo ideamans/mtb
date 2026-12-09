@@ -69,9 +69,16 @@ type errOffline struct{ err error }
 
 func (e *errOffline) Error() string { return e.err.Error() }
 
+// idURL はライセンスを発行する場所です。
+//
+// **MTB_ID_URL が効くのは開発版（make build-dev。license.AcceptTest が "1"）だけ。**
+// リリース版で差し替えられると、端末の鍵の登録やブラウザでの有効化を
+// 偽の発行元へ向けられるためです（.env からはそもそも読まない。config.DotEnvAllowed）。
 func (a *App) idURL() string {
-	if v := strings.TrimRight(strings.TrimSpace(a.env.getenv(idURLEnv)), "/"); v != "" {
-		return v
+	if license.AcceptTest == "1" {
+		if v := strings.TrimRight(strings.TrimSpace(a.env.getenv(idURLEnv)), "/"); v != "" {
+			return v
+		}
 	}
 	return license.DefaultIDURL
 }

@@ -184,7 +184,10 @@ func untar(r io.Reader, subdir string) (map[string][]byte, error) {
 		if i := strings.Index(name, "/"); i >= 0 {
 			name = name[i+1:]
 		}
-		rel, ok := within(name, subdir)
+		rel, ok, err := within(name, subdir)
+		if err != nil {
+			return nil, err
+		}
 		if !ok || skip(rel) {
 			continue
 		}
@@ -234,7 +237,10 @@ func (o *OS) fetchGit(ctx context.Context, s Source) (*Snapshot, error) {
 			return err
 		}
 		rel, _ := filepath.Rel(tmp, p)
-		rel, ok := within(filepath.ToSlash(rel), s.Subdir)
+		rel, ok, err := within(filepath.ToSlash(rel), s.Subdir)
+		if err != nil {
+			return err
+		}
 		if !ok || skip(rel) || !d.Type().IsRegular() {
 			return nil
 		}

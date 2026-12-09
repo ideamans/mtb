@@ -86,24 +86,29 @@ type Env struct {
 	// DotEnvPath は読み込んだ .env の場所です。読んでいなければ空。
 	// 表示のためだけに持ちます（mtb profile show）。
 	DotEnvPath string
+	// DotEnvIgnored は .env に書いてあっても読まなかった MTB_ の変数の名前です
+	// （config.DotEnvAllowed の外。プロセスの環境変数からしか読まないもの）。
+	DotEnvIgnored []string
 }
 
 // DefaultEnv は実際の OS を相手にする Env を作ります。
 func DefaultEnv() (*Env, error) {
-	environ, dotEnvPath := environWithDotEnv()
+	environ, dotEnvPath, fromDotEnv, dotEnvIgnored := environWithDotEnv()
 	store, err := config.Open(environ, os.UserHomeDir)
 	if err != nil {
 		return nil, err
 	}
+	store.MarkDotEnv(fromDotEnv)
 	env := &Env{
-		DotEnvPath: dotEnvPath,
-		In:         os.Stdin,
-		Out:        os.Stdout,
-		Err:        os.Stderr,
-		Store:      store,
-		Prompt:     prompt.NewTerminal(os.Stdin, os.Stderr),
-		Now:        time.Now,
-		Sleep:      time.Sleep,
+		DotEnvPath:    dotEnvPath,
+		DotEnvIgnored: dotEnvIgnored,
+		In:            os.Stdin,
+		Out:           os.Stdout,
+		Err:           os.Stderr,
+		Store:         store,
+		Prompt:        prompt.NewTerminal(os.Stdin, os.Stderr),
+		Now:           time.Now,
+		Sleep:         time.Sleep,
 		NewDoer: func(insecure bool, timeout time.Duration) api.Doer {
 			return api.NewHTTPClient(insecure, timeout)
 		},
@@ -209,20 +214,26 @@ func discoverExtensions(installedDir, pathList string) ([]*extension.Extension, 
 //
 // **プロセスに書き出しはしません。** os.Setenv で撒くと、この CLI が
 // 起動する他のプロセスにまで漏れます。読み取りの層として重ねるだけです。
-func environWithDotEnv() (config.Environ, string) {
+//
+// **読むのは config.DotEnvAllowed の変数だけです。** 設定ディレクトリ・拡張の
+// 置き場・ライセンスの発行元・ログの置き場は、プロセスの環境変数からしか
+// 読みません（置いてあるだけのファイルで変えられてはいけないもの）。
+// 落とした MTB_ の変数の名前は ignored で返します（起動時に知らせる）。
+func environWithDotEnv() (environ config.Environ, path string, fromDotEnv func(string) bool, ignored []string) {
 	data, err := os.ReadFile(config.DotEnvFile)
 	if err != nil {
-		return config.OSEnv, ""
+		return config.OSEnv, "", nil, nil
 	}
-	vars := config.ParseDotEnv(data)
-	if len(vars) == 0 {
-		return config.OSEnv, ""
-	}
-	path, err := filepath.Abs(config.DotEnvFile)
+	vars, ignored := config.FilterDotEnv(config.ParseDotEnv(data))
+	path, err = filepath.Abs(config.DotEnvFile)
 	if err != nil {
 		path = config.DotEnvFile
 	}
-	return config.DotEnv(config.OSEnv, vars), path
+	if len(vars) == 0 {
+		return config.OSEnv, path, nil, ignored
+	}
+	fromDotEnv = func(key string) bool { return config.OSEnv(key) == "" && vars[key] != "" }
+	return config.DotEnv(config.OSEnv, vars), path, fromDotEnv, ignored
 }
 
 // getenv は環境変数の読み取りです。Store と同じ経路を使うので、

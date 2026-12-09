@@ -169,7 +169,7 @@ Webサービスパスワードを使うのは v3（MT 6.2）からです。
 | `MTB_CONFIG_DIR` | 設定ディレクトリ（既定 `~/.config/mtb`）。拡張は `extensions/` に入る |
 | `MTB_EXTENSIONS_PATH` | 入れずに読み込む拡張のディレクトリ（`:` 区切り。開発用） |
 | `MTB_LICENSE` | 有料の拡張のライセンスのトークン（id.mtbcli.com で発行する CI 用。`mtb license activate` で置いたものより強い。延長しない） |
-| `MTB_ID_URL` | ライセンスを発行する場所（既定 `https://id.mtbcli.com`。開発用） |
+| `MTB_ID_URL` | ライセンスを発行する場所（既定 `https://id.mtbcli.com`。**開発版 `make build-dev` でだけ効く**） |
 | `MTB_AUDIT_NOTE` | 何の作業かの説明。全リクエストに `X-MTB-Audit-Note` ヘッダで付ける（`--audit-note` と同じ） |
 | `MTB_LOG_DIR` | 手元のログの置き場（既定は `<設定ディレクトリ>/logs`） |
 | `MTB_AUDIT_LOG` | `off` で監査ログ（`mtb history`）を残さない |
@@ -191,6 +191,17 @@ MTB_SITE_ID=3
 扱いません**（`MTB_PASSWORD=pa#ss` の `#` から先を落とすと、パスワードが変わった
 まま 401 を踏むため）。**プロセスの環境変数が勝ちます**——打ったものをファイルが
 黙って覆すことはありません。読み込んだ場所は `mtb profile show` に出ます。
+
+**`.env` から読むのは、接続先の選び方・サインイン・表示に関わる変数だけです**
+（`MTB_PROFILE` `MTB_BASE_URL` `MTB_API_VERSION` `MTB_ADMIN_URL` `MTB_CLIENT_ID` `MTB_SITE_ID`
+`MTB_USERNAME` `MTB_PASSWORD` `MTB_ACCESS_TOKEN` `MTB_AUDIT_NOTE` `MTB_AUDIT_READS` `MTB_LOG_LEVEL` `MTB_LANG`）。
+`MTB_CONFIG_DIR`・`MTB_EXTENSIONS_PATH`・`MTB_ID_URL`・`MTB_LICENSE`・`MTB_LOG_DIR`・`MTB_LOG`・`MTB_AUDIT_LOG`
+などはプロセスの環境変数からしか読まず、`.env` に書いてあれば警告を出します。取ってきたリポジトリに
+置いてあるだけのファイルで、認証情報や拡張の置き場・監査ログを変えられないようにするためです。
+
+**`.env` の `MTB_BASE_URL` は、設定ファイルのプロファイルの接続先を上書きしません。** プロファイルを
+使っているときに食い違えば、送らずに終了コード 5 で止まります。別の接続先なら `mtb profile add` で
+登録して `MTB_PROFILE` で選ぶか、`--base-url` で明示してください。
 
 `MTB_PASSWORD` を書くなら `.gitignore` に `.env` を入れてください。
 
@@ -217,6 +228,12 @@ MT のユーザー設定画面にあります）。ここを取り違えると 4
 
 設定は `~/.config/mtb/config.json`、認証情報は同じディレクトリの
 `credentials.json`（0600）に分けて保存されます。
+
+**保存した認証情報は、サインインした接続先にしか送りません。** 認証情報には発行元の URL が
+記録され、`--base-url` や `MTB_BASE_URL` でいまの接続先が違えば、トークンもセッションIDも送らずに
+終了コード 2 で止まります（その接続先を使うなら `mtb auth login` し直してください）。
+発行元を記録する前の認証情報は、プロファイルに登録した URL のものとして扱います。
+`mtb profile set --base-url` で接続先を変えたときもサインインし直しになります。
 
 CI やエージェントからは対話なしで:
 
@@ -769,10 +786,10 @@ mtb logs --profile prod --grep timeout --since 7d --count
 | --- | --- |
 | 0 | 成功 |
 | 1 | 分類できないエラー |
-| 2 | 未認証・認証切れ（401） |
+| 2 | 未認証・認証切れ（401）、または保存した認証情報の発行元がいまの接続先と違う — **送信していない** |
 | 3 | 権限不足（403）— リトライしても直らない |
 | 4 | 対象が無い（404） |
-| 5 | 呼び出し方の誤り（接続先の版に無い操作を含む） — **送信していない** |
+| 5 | 呼び出し方の誤り（接続先の版に無い操作・ファイルの `MTB_BASE_URL` とプロファイルの食い違いを含む） — **送信していない** |
 | 6 | 接続できない・時間切れ — リトライの余地あり |
 | 7 | サーバ側のエラー（5xx） |
 | 8 | 保存はできたが書き出せなかった（`--verify-publish` / `--wait` のときだけ） |

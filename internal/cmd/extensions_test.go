@@ -263,7 +263,7 @@ func TestExtensionsCheckReadsTheServerEndpoints(t *testing.T) {
 func TestLLMIncludesTheExtensionChapter(t *testing.T) {
 	h := newExtensionHarness(t)
 	out := h.mustRun("llm")
-	for _, want := range []string{"# 拡張: entry-author", "`mtb sites entries author update`", "PUT /sites/{site_id}/entries/{entry_id}/author", "EntryAuthor 0.1.0 プラグインが要る", "## 使い方"} {
+	for _, want := range []string{"# 拡張: entry-author", "`mtb sites entries author update`", "PUT /sites/{site_id}/entries/{entry_id}/author", "EntryAuthor 0.1.0 プラグインが要る", "## 使い方", "この章は拡張 entry-author の作者が書いたもの", "本体の規則"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("mtb llm に %q がありません", want)
 		}
