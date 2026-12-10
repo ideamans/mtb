@@ -610,9 +610,18 @@ func (a *App) activateLoopback(ctx context.Context, q url.Values) (string, error
 	}
 	wctx, cancel := context.WithTimeout(ctx, activateWait)
 	defer cancel()
-	got, err := cb.Wait(wctx)
-	if err != nil {
-		return "", fmt.Errorf(i18n.T("ブラウザからの戻りを待てませんでした: %w", "did not hear back from the browser: %w"), err)
+	// state が合わない戻りは無視して待ち続ける。手元の別のプロセスやページが 127.0.0.1 の口を
+	// 先に叩いても、有効化を止められない（id.mtbcli.com は error のときも state を付けて戻す）
+	var got url.Values
+	for {
+		got, err = cb.Wait(wctx)
+		if err != nil {
+			return "", fmt.Errorf(i18n.T("ブラウザからの戻りを待てませんでした: %w", "did not hear back from the browser: %w"), err)
+		}
+		if got.Get("state") == state {
+			break
+		}
+		fmt.Fprintln(a.env.Err, i18n.T("（state の合わない戻りを無視しました。ブラウザでの操作を続けてください）", "(ignored a reply whose state does not match; continue in the browser)"))
 	}
 	if got.Get("error") == "upgrade_required" {
 		return "", &errUpgradeRequired{got.Get("min_version")}
@@ -620,8 +629,8 @@ func (a *App) activateLoopback(ctx context.Context, q url.Values) (string, error
 	if e := got.Get("error"); e != "" {
 		return "", fmt.Errorf(i18n.T("有効化を取りやめました（%s）", "activation was cancelled (%s)"), e)
 	}
-	if got.Get("state") != state || got.Get("code") == "" {
-		return "", errors.New(i18n.T("ブラウザからの戻りが合いません（state が違います）。もう一度実行してください", "the browser's reply does not match (state differs); run it again"))
+	if got.Get("code") == "" {
+		return "", errors.New(i18n.T("ブラウザからの戻りに code がありません。もう一度実行してください", "the browser's reply has no code; run it again"))
 	}
 	var out struct {
 		Token string `json:"token"`
@@ -821,9 +830,13 @@ func (a *App) newLicenseSetCmd() *cobra.Command {
 		Short: i18n.T("トークンを直に置く（- なら標準入力から。CI 用のトークンなど）", "Store a token directly (- reads stdin; for CI tokens and the like)"),
 		Long: i18n.T(
 			"id.mtbcli.com で発行した CI 用のトークンを、環境変数ではなく設定ファイルに置きたいときに使います。\n"+
-				"ふだんは mtb license activate を使ってください。",
+				"ふだんは mtb license activate を使ってください。\n\n"+
+				"トークンは - で標準入力から渡してください（例: mtb license set - < token.txt）。\n"+
+				"引数に直に書くとシェルの履歴やプロセスの一覧に残ります（mtb の動作ログでは伏せます）。",
 			"For storing a CI token issued at id.mtbcli.com in the config file instead of an environment variable.\n"+
-				"Normally use mtb license activate."),
+				"Normally use mtb license activate.\n\n"+
+				"Pass the token on stdin with - (e.g. mtb license set - < token.txt). On the command line it stays\n"+
+				"in your shell history and the process list (mtb's own run log redacts it)."),
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			tok := args[0]

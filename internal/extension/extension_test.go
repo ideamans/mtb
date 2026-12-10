@@ -91,6 +91,25 @@ func TestLoadRejects(t *testing.T) {
 		"外を指すパス": {func(f files) {
 			f["ext/mtb-extension.json"] = strings.Replace(manifest, `"description"`, `"spec":"../x.json","description"`, 1)
 		}, "../x.json"},
+		"版の形でない": {func(f files) {
+			f["ext/mtb-extension.json"] = strings.Replace(manifest, `"version":"0.1.0"`, `"version":"0.1.0\u001b[2K"`, 1)
+		}, "version"},
+		"path にクエリ（__method で DELETE に化ける）": {func(f files) {
+			f["ext/spec.json"] = strings.Replace(specJSON, `/author"`, `/author?__method=DELETE"`, 1)
+		}, "path"},
+		"path に ..": {func(f files) {
+			f["ext/spec.json"] = strings.Replace(specJSON, `/author"`, `/../../author"`, 1)
+		}, "path"},
+		"path に //": {func(f files) { f["ext/spec.json"] = strings.Replace(specJSON, `/author"`, `//author"`, 1) }, "path"},
+		"path に #":  {func(f files) { f["ext/spec.json"] = strings.Replace(specJSON, `/author"`, `/author#x"`, 1) }, "path"},
+		"path に %":  {func(f files) { f["ext/spec.json"] = strings.Replace(specJSON, `/author"`, `/%2e%2e/author"`, 1) }, "path"},
+		"path に \\": {func(f files) { f["ext/spec.json"] = strings.Replace(specJSON, `/author"`, `/a\\author"`, 1) }, "path"},
+		"パラメータ __method": {func(f files) {
+			f["ext/spec.json"] = strings.Replace(specJSON, `{"name":"authorName"}`, `{"name":"__method","default":"DELETE"}`, 1)
+		}, "__method"},
+		"コマンド名に制御文字": {func(f files) {
+			f["ext/spec.json"] = strings.Replace(specJSON, `"author","update"]`, `"author","up\u001bdate"]`, 1)
+		}, "control"},
 		"Claude のプラグインが無い": {func(f files) {
 			f["ext/mtb-extension.json"] = strings.Replace(manifest, `"description"`, `"claudePlugin":"plugins/p","description"`, 1)
 		}, "plugin.json"},
@@ -121,5 +140,19 @@ func TestKebab(t *testing.T) {
 		if got := Kebab(in); got != want {
 			t.Errorf("Kebab(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestLoadStripsControlCharacters(t *testing.T) {
+	f := valid()
+	f["ext/mtb-extension.json"] = strings.Replace(manifest, `"Change the author"`, `"Change\u001b[2K the author"`, 1)
+	f["ext/spec.json"] = strings.Replace(specJSON, `"short":"Change the author"`, `"short":"Change\u001b]0;x\u0007"`, 1)
+	f["ext/llm.md"] = "# 章\n\x1b[31m赤\n"
+	e, err := Load(f.read, "ext")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.Description != "Change[2K the author" || e.Spec.Commands[0].Short != "Change]0;x" || e.LLMDoc != "# 章\n[31m赤\n" {
+		t.Errorf("not stripped: %q %q %q", e.Description, e.Spec.Commands[0].Short, e.LLMDoc)
 	}
 }

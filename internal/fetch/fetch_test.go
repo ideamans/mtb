@@ -130,3 +130,86 @@ func TestSnapshotReadFile(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestValidURLAndParseRejectUnsafeTransports(t *testing.T) {
+	for _, u := range []string{"https://github.com/a/b", "ssh://git@host/a.git", "git@host.example.com:a/b.git"} {
+		if !ValidURL(u) {
+			t.Errorf("ValidURL(%q) = false", u)
+		}
+	}
+	for _, u := range []string{"http://github.com/a/b", "file:///tmp/x", "ext::sh -c touch% /tmp/pwned", "/tmp/repo",
+		"git@host:a\nb", "git@-oProxyCommand=x:a", "https://", "--upload-pack=x"} {
+		if ValidURL(u) {
+			t.Errorf("ValidURL(%q) = true", u)
+		}
+		if _, ok := Parse(u); ok {
+			t.Errorf("Parse(%q) accepted", u)
+		}
+	}
+	if ValidCommit("abc123") || ValidCommit(strings.Repeat("A", 40)) || !ValidCommit(strings.Repeat("a", 40)) {
+		t.Error("ValidCommit")
+	}
+}
+
+const sha1 = "0123456789abcdef0123456789abcdef01234567"
+
+func TestFetchGitHubByPinnedCommit(t *testing.T) {
+	body := tarball(t, map[string]string{"repo-x/mtb-extension.json": `{}`})
+	var paths []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path)
+		if r.URL.Path == "/o/r/tar.gz/"+sha1 {
+			w.Write(body)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+	o := &OS{CodeloadBase: srv.URL, APIBase: srv.URL, Getenv: func(string) string { return "" },
+		Run: func(context.Context, string, string, ...string) ([]byte, error) { return nil, errors.New("no git") }}
+	snap, err := o.Fetch(context.Background(), Source{URL: "https://github.com/o/r", Ref: "v1", Commit: sha1})
+	if err != nil || snap.Commit != sha1 {
+		t.Fatalf("pinned fetch: %v %+v", err, snap)
+	}
+	// 名前（v1）では取らず、sha を別の口で聞くこともしない
+	if len(paths) != 1 {
+		t.Errorf("requests: %v", paths)
+	}
+	if _, err := o.Fetch(context.Background(), Source{URL: "https://github.com/o/r", Commit: "0123abc"}); !errors.Is(err, ErrCommitMismatch) {
+		t.Errorf("short commit: %v", err)
+	}
+}
+
+func TestFetchGitVerifiesPinnedCommit(t *testing.T) {
+	var calls [][]string
+	head := strings.Repeat("b", 40)
+	o := &OS{Run: func(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
+		calls = append(calls, args)
+		switch {
+		case len(args) > 0 && args[0] == "rev-parse":
+			return []byte(head + "\n"), nil
+		case containsArg(args, "fetch"):
+			return nil, errors.New("not allowed")
+		}
+		return nil, nil
+	}}
+	_, err := o.Fetch(context.Background(), Source{URL: "https://git.example.com/a.git", Ref: "main", Commit: sha1})
+	if !errors.Is(err, ErrCommitMismatch) {
+		t.Errorf("mismatched HEAD must fail closed: %v", err)
+	}
+	if !containsArg(calls[0], "protocol.ext.allow=never") || !containsArg(calls[0], "protocol.file.allow=never") {
+		t.Errorf("git clone args: %v", calls[0])
+	}
+	if _, err := o.Fetch(context.Background(), Source{URL: "file:///tmp/x"}); !errors.Is(err, ErrBadURL) {
+		t.Errorf("file:// must be refused: %v", err)
+	}
+}
+
+func containsArg(args []string, want string) bool {
+	for _, a := range args {
+		if a == want {
+			return true
+		}
+	}
+	return false
+}

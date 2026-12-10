@@ -13,8 +13,10 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/ideamans/mtb/internal/extension"
 	"github.com/ideamans/mtb/internal/fetch"
 	"github.com/ideamans/mtb/internal/i18n"
+	"github.com/ideamans/mtb/internal/termsafe"
 )
 
 // File はカタログのファイル名です。
@@ -66,10 +68,10 @@ type Source struct {
 // Resolve は取ってくる元です。path なら、カタログ自身の元（catalogSrc）の中のディレクトリになります。
 func (s Source) Resolve(catalogSrc fetch.Source) fetch.Source {
 	if s.Git != "" {
-		return fetch.Source{URL: s.Git, Ref: s.Ref}
+		return fetch.Source{URL: s.Git, Ref: s.Ref, Commit: s.Commit}
 	}
 	sub := strings.Trim(path.Join(catalogSrc.Subdir, s.Path), "/")
-	return fetch.Source{URL: catalogSrc.URL, Ref: catalogSrc.Ref, Subdir: sub}
+	return fetch.Source{URL: catalogSrc.URL, Ref: catalogSrc.Ref, Subdir: sub, Commit: s.Commit}
 }
 
 // Parse は mtb-catalog.json を読んで検査します。
@@ -83,6 +85,7 @@ func Parse(raw []byte) (*Catalog, error) {
 			"%s の name %q は英小文字・数字・ハイフンで書いてください",
 			"%s: name %q must be lowercase letters, digits and hyphens"), File, c.Name)
 	}
+	c.Description = termsafe.Line(c.Description)
 	seen := map[string]bool{}
 	for _, e := range c.Extensions {
 		if e == nil || !namePattern.MatchString(e.Name) {
@@ -92,11 +95,31 @@ func Parse(raw []byte) (*Catalog, error) {
 			return nil, fmt.Errorf(i18n.T("拡張 %s が2回あります", "extension %s appears twice"), e.Name)
 		}
 		seen[e.Name] = true
+		if e.Version != "" && !extension.ValidVersion(e.Version) {
+			return nil, fmt.Errorf(i18n.T(
+				"拡張 %s の version %q は版の形（0.4.0）で書いてください",
+				"extension %s: version %q must be a version such as 0.4.0"), e.Name, e.Version)
+		}
+		e.Description, e.DescriptionJa = termsafe.Line(e.Description), termsafe.Line(e.DescriptionJa)
+		e.License, e.Homepage = termsafe.Line(e.License), termsafe.Line(e.Homepage)
+		if termsafe.Has(e.Source.Git + e.Source.Ref + e.Source.Path) {
+			return nil, fmt.Errorf(i18n.T("拡張 %s の source に制御文字があります", "extension %s: source contains control characters"), e.Name)
+		}
 		hasGit, hasPath := e.Source.Git != "", e.Source.Path != ""
 		if hasGit == hasPath {
 			return nil, fmt.Errorf(i18n.T(
 				"拡張 %s の source には git か path のどちらか1つを書いてください",
 				"extension %s: source needs exactly one of git or path"), e.Name)
+		}
+		if hasGit && !fetch.ValidURL(e.Source.Git) {
+			return nil, fmt.Errorf(i18n.T(
+				"拡張 %s の git %q は使えません（https://・ssh://・git@host:path のどれか）",
+				"extension %s: git %q is not allowed (use https://, ssh:// or git@host:path)"), e.Name, e.Source.Git)
+		}
+		if e.Source.Commit != "" && !fetch.ValidCommit(e.Source.Commit) {
+			return nil, fmt.Errorf(i18n.T(
+				"拡張 %s の commit %q は40桁の16進（小文字）で書いてください（短い形は使えません）",
+				"extension %s: commit %q must be the full 40-hex id in lowercase (short ids are not accepted)"), e.Name, e.Source.Commit)
 		}
 		if hasPath {
 			p := e.Source.Path

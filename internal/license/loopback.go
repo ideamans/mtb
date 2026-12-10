@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"sync"
 	"time"
 )
 
@@ -66,7 +67,7 @@ func (OSSystem) Listen() (Callback, error) {
 	if err != nil {
 		return nil, err
 	}
-	cb := &httpCallback{ln: ln, got: make(chan url.Values, 1)}
+	cb := &httpCallback{ln: ln, got: make(chan url.Values), done: make(chan struct{})}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/callback", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -76,9 +77,12 @@ func (OSSystem) Listen() (Callback, error) {
 			msg = "有効化できませんでした / Activation failed: " + html.EscapeString(e)
 		}
 		fmt.Fprintf(w, `<!doctype html><meta charset="utf-8"><title>mtb</title><body style="font-family:sans-serif;padding:3em"><h1>mtb</h1><p>%s</p>`, msg)
+		// 待っている側（Wait）が state を見て選ぶので、ここでは捨てずに順に渡す。
+		// 先に来た無関係の戻りで口が埋まり、本物の戻りを落とすことがないように
 		select {
 		case cb.got <- q:
-		default:
+		case <-cb.done:
+		case <-r.Context().Done():
 		}
 	})
 	cb.srv = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
@@ -87,9 +91,11 @@ func (OSSystem) Listen() (Callback, error) {
 }
 
 type httpCallback struct {
-	ln  net.Listener
-	srv *http.Server
-	got chan url.Values
+	ln   net.Listener
+	srv  *http.Server
+	got  chan url.Values
+	done chan struct{}
+	once sync.Once
 }
 
 func (c *httpCallback) RedirectURI() string {
@@ -109,6 +115,7 @@ func (c *httpCallback) Wait(ctx context.Context) (url.Values, error) {
 }
 
 func (c *httpCallback) Close() {
+	c.once.Do(func() { close(c.done) })
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	c.srv.Shutdown(ctx)

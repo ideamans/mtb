@@ -71,6 +71,19 @@ func (a *App) loadCatalogs() (*catalogsState, error) {
 			return nil, err
 		}
 	}
+	// 取ってきた中身は、前の版の mtb が検査せずに残したものかもしれない。読み直して同じ検査
+	// （制御文字・版・commit・URL）を通し、通らなければ取り直すまで使わない
+	for _, rec := range st.Catalogs {
+		if rec.Catalog == nil {
+			continue
+		}
+		raw, _ := json.Marshal(rec.Catalog)
+		if c, err := catalog.Parse(raw); err == nil {
+			rec.Catalog = c
+		} else {
+			rec.Catalog = nil
+		}
+	}
 	if st.find(catalog.OfficialName) == nil {
 		st.Catalogs = append([]*catalogRecord{officialRecord()}, st.Catalogs...)
 	}
@@ -434,6 +447,8 @@ type resolved struct {
 	catalog  string         // カタログから選んだならその名前
 	entry    *catalog.Entry // 同上
 	official bool
+	// prevCommit は入れ直す前のコミットです（update のとき。分からなければ空）。
+	prevCommit string
 }
 
 // resolveByName はカタログから名前（name か name@catalog）で探します。
@@ -496,10 +511,12 @@ func (a *App) installFromGit(ctx context.Context, r *resolved, force, update boo
 	if err != nil {
 		return nil, err
 	}
-	if r.entry != nil && r.entry.Source.Commit != "" && snap.Commit != "" && !strings.HasPrefix(snap.Commit, r.entry.Source.Commit) {
+	// カタログが commit を書いたなら、その中身だと確かめられたものしか入れない（確かめられなければ断る）。
+	// Fetcher も r.src.Commit で確かめるが、別の Fetcher でも素通りしないようここでも見る
+	if r.entry != nil && r.entry.Source.Commit != "" && snap.Commit != r.entry.Source.Commit {
 		return nil, fmt.Errorf(i18n.T(
-			"拡張 %s の中身がカタログに書かれたコミット（%s）と違います（取ってきたのは %s）。カタログを取り直すか、カタログの持ち主に知らせてください",
-			"extension %s does not match the commit in the catalog (%s; fetched %s); update the catalog or tell its owner"),
+			"拡張 %s の中身がカタログに書かれたコミット（%s）だと確かめられません（取ってきたのは %q）。カタログを取り直すか、カタログの持ち主に知らせてください",
+			"extension %s could not be verified against the commit in the catalog (%s; fetched %q); update the catalog or tell its owner"),
 			r.entry.Name, r.entry.Source.Commit, snap.Commit)
 	}
 	e, err := extension.Load(snap.ReadFile, "")
@@ -525,6 +542,23 @@ func (a *App) installFromGit(ctx context.Context, r *resolved, force, update boo
 	}
 	if err := a.checkExtension(e, e.Name); err != nil {
 		return nil, err
+	}
+	if !r.official && update && (snap.Commit == "" || snap.Commit != r.prevCommit) {
+		// 公式以外は、中身が変わるなら入れ直す前にも確かめる（入れたときの確認は前の中身に対してのもの）
+		where := r.src.String()
+		if r.catalog != "" {
+			where = fmt.Sprintf(i18n.T("カタログ %s（%s）", "catalog %s (%s)"), r.catalog, where)
+		}
+		ok, err := a.confirm(fmt.Sprintf(i18n.T(
+			"拡張 %s を %s に新しくします。公式のカタログのものではありません（%s）。コミット %s → %s。信頼できる変更なら進めてください。新しくしますか？",
+			"update extension %s to %s? It is not from the official catalog (%s). Commit %s -> %s. Go ahead only if you trust the change."),
+			e.Name, e.Version, where, shortCommit(r.prevCommit), shortCommit(snap.Commit)))
+		if err != nil {
+			return nil, &usageError{err}
+		}
+		if !ok {
+			return nil, errors.New(i18n.T("取りやめました", "cancelled"))
+		}
 	}
 	if !r.official && !update {
 		where := r.src.String()
@@ -588,6 +622,17 @@ func (a *App) installFromGit(ctx context.Context, r *resolved, force, update boo
 	return &installed, nil
 }
 
+// shortCommit はコミットを確認の表示に出す形です（分からなければ ?）。
+func shortCommit(c string) string {
+	switch {
+	case c == "":
+		return "?"
+	case len(c) > 12:
+		return c[:12]
+	}
+	return c
+}
+
 // readInstallRecord は入れた元の記録です。手で写したもの・MTB_EXTENSIONS_PATH のものには無い。
 func (a *App) readInstallRecord(e *extension.Extension) *installRecord {
 	if e.Source != extension.SourceInstalled || a.env.ReadFile == nil {
@@ -612,10 +657,14 @@ func (a *App) newExtensionsUpdateCmd() *cobra.Command {
 		Long: i18n.T(
 			"カタログから入れたものは、カタログを取り直して版が上がっていれば入れ直します。\n"+
 				"Git の URL から入れたものは、同じ元（ref）を取り直します。手元のディレクトリから入れたものは対象外です。\n"+
-				"名前か --all のどちらかを渡します。",
+				"名前か --all のどちらかを渡します。\n"+
+				"公式のカタログ以外から入れたものは、中身（コミット）が変わるなら前後のコミットを見せて確かめます\n"+
+				"（対話できない環境では --yes が要ります）。",
 			"Extensions installed from a catalog are reinstalled when the refreshed catalog lists a newer version.\n"+
 				"Those installed from a Git URL are fetched again from the same source (ref). Those copied from a\n"+
-				"local directory are skipped. Give a name or --all."),
+				"local directory are skipped. Give a name or --all.\n"+
+				"For extensions not from the official catalog, mtb shows the old and new commits and asks before\n"+
+				"updating when the content changes (non-interactive runs need --yes)."),
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if (len(args) == 0) == !all {
@@ -645,7 +694,7 @@ func (a *App) newExtensionsUpdateCmd() *cobra.Command {
 					}
 					continue
 				}
-				r := &resolved{src: rec.Source}
+				r := &resolved{src: rec.Source, prevCommit: rec.Commit}
 				if rec.Catalog != "" {
 					crec := st.find(rec.Catalog)
 					if crec == nil {
@@ -669,7 +718,8 @@ func (a *App) newExtensionsUpdateCmd() *cobra.Command {
 							continue
 						}
 						r = &resolved{src: entry.Source.Resolve(crec.Source), catalog: crec.Name, entry: entry,
-							official: crec.Name == catalog.OfficialName && crec.Source.URL == catalog.OfficialURL}
+							official:   crec.Name == catalog.OfficialName && crec.Source.URL == catalog.OfficialURL,
+							prevCommit: rec.Commit}
 					}
 				}
 				old := e.Version

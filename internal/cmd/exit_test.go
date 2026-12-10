@@ -3,6 +3,7 @@ package cmd
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"testing"
 
 	"github.com/ideamans/mtb/internal/api"
@@ -28,6 +29,8 @@ func TestExitCode(t *testing.T) {
 		{"接続先未設定", config.ErrNoProfile, ExitUsage},
 		{"プロファイルが無い", config.ErrNoSuchProfile, ExitUsage},
 		{"分類できない", errors.New("boom"), ExitError},
+		// *url.Error（net.Error）に包まれても 6（送り直せば直る）にしない
+		{"別のオリジンへのリダイレクト", &url.Error{Op: "Post", URL: "https://a", Err: &api.RedirectError{From: "https://a", To: "https://b"}}, ExitError},
 	}
 	for _, tt := range tests {
 		if got := ExitCode(tt.err); got != tt.want {

@@ -111,7 +111,7 @@ func NewHTTPClient(insecure bool, timeout time.Duration) *http.Client {
 	if insecure {
 		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // 検証中サーバ向けに明示的に選ぶ逃げ道
 	}
-	return &http.Client{Transport: transport, Timeout: timeout}
+	return &http.Client{Transport: transport, Timeout: timeout, CheckRedirect: checkRedirect}
 }
 
 // Upload はファイル1つの multipart 送信です。
@@ -327,7 +327,7 @@ func (c *Client) send(ctx context.Context, req Request, noAuth bool) (*Response,
 		contentType = "application/x-www-form-urlencoded"
 	}
 
-	httpReq, err := http.NewRequestWithContext(ctx, method, c.URL(req.Path, req.Query), body)
+	httpReq, err := http.NewRequestWithContext(sameOriginOnly(ctx), method, c.URL(req.Path, req.Query), body)
 	if err != nil {
 		return nil, err
 	}

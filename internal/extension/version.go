@@ -1,9 +1,16 @@
 package extension
 
 import (
+	"regexp"
 	"strconv"
 	"strings"
 )
+
+var versionPattern = regexp.MustCompile(`^v?[0-9]+(\.[0-9]+){0,2}(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)
+
+// ValidVersion は版の形（0.4.0・v1.2・1.0.0-beta.1 など。semver に近いもの）かです。
+// 版は一覧や確認に出すので、それ以外の文字（制御文字など）を通さない。
+func ValidVersion(s string) bool { return len(s) <= 64 && versionPattern.MatchString(s) }
 
 // ParseVersion は "v0.4.1" や "0.4.1-rc1" を [0 4 1] にします。読めなければ nil。
 // 比べるのは数字の3つだけです（拡張の requires.mtb と、更新の有無の判断に使う）。

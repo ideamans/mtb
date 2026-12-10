@@ -471,9 +471,21 @@ func (a *App) target() string {
 	return fmt.Sprintf(i18n.T("%s（%s/%s）", "%s (%s/%s)"), r.Name, r.BaseURL, r.APIVersion)
 }
 
-// isDestructive は確認を挟むべき操作かどうかです。DELETE だけを対象にします。
+// isDestructive は確認を挟むべき操作かどうかです。実際に MT が行うメソッドが DELETE のものを対象にします。
+// 拡張の定義は __method を path やパラメータに書けない（extension.Normalize）が、
+// 書かれていても確認を素通りしないよう、ここでも __method を見たら破壊的とみなします。
 func isDestructive(op *spec.Operation) bool {
-	return strings.EqualFold(op.Method, "DELETE")
+	if strings.EqualFold(op.Method, "DELETE") || strings.Contains(strings.ToLower(op.Path), "__method") {
+		return true
+	}
+	for _, group := range [][]*spec.Param{op.Query, op.Body} {
+		for _, p := range group {
+			if strings.EqualFold(p.Name, "__method") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // confirm は破壊的操作の確認です。--yes があれば聞きません。対話できない

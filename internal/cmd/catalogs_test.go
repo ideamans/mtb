@@ -133,13 +133,63 @@ func TestInstallFromSubdirWithYes(t *testing.T) {
 	}
 }
 
+const (
+	pinA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	pinB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+)
+
 func TestInstallRejectsCommitMismatch(t *testing.T) {
 	h, f := catalogHarness(t)
 	f.repos["https://github.com/ideamans/mtb-extensions@"] = map[string]string{"mtb-catalog.json": strings.Replace(officialCatalog,
-		`"ref":"v0.1.0"`, `"ref":"v0.1.0","commit":"aaaa"`, 1)}
-	f.commits["https://github.com/ideamans/entry-author@v0.1.0"] = "bbbb"
-	if err := h.run("extensions", "install", "entry-author"); err == nil || !strings.Contains(err.Error(), "aaaa") {
+		`"ref":"v0.1.0"`, `"ref":"v0.1.0","commit":"`+pinA+`"`, 1)}
+	f.commits["https://github.com/ideamans/entry-author@v0.1.0"] = pinB
+	if err := h.run("extensions", "install", "entry-author"); err == nil || !strings.Contains(err.Error(), pinA) {
 		t.Errorf("commit mismatch: %v", err)
+	}
+	// 固定したコミットは取ってくる側にも渡す（名前ではなくそのコミットを取らせる）
+	if last := f.fetched[len(f.fetched)-1]; last.Commit != pinA {
+		t.Errorf("pinned commit not passed to the fetcher: %+v", last)
+	}
+	// コミットが分からないときも断る（素通りさせない）
+	f.commits["https://github.com/ideamans/entry-author@v0.1.0"] = ""
+	if err := h.run("extensions", "install", "entry-author"); err == nil || !strings.Contains(err.Error(), pinA) {
+		t.Errorf("unknown commit must fail closed: %v", err)
+	}
+	if len(h.written) != 0 {
+		t.Errorf("wrote files: %v", writtenNames(h.written))
+	}
+	f.commits["https://github.com/ideamans/entry-author@v0.1.0"] = pinA
+	h.mustRun("extensions", "install", "entry-author")
+}
+
+func TestUpdateFromThirdPartyConfirmsTheCommitChange(t *testing.T) {
+	h, f := catalogHarness(t)
+	f.repos["https://github.com/acme/ext@main"] = extRepo(testExtManifest)
+	f.commits["https://github.com/acme/ext@main"] = pinA
+	h.mustRun("extensions", "install", "acme/ext@main", "--yes")
+	h.settle()
+	e, err := extension.Load(h.env.ReadFile, "/config/extensions/entry-author")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Source = extension.SourceInstalled
+	h.env.Extensions = []*extension.Extension{e}
+
+	// 中身が同じなら聞かない
+	h.mustRun("extensions", "update", "entry-author")
+	// 中身が変わったら、前後のコミットを見せて確かめる（対話できなければ --yes が要る）
+	f.repos["https://github.com/acme/ext@main"] = extRepo(manifestVersion("0.2.0"))
+	f.commits["https://github.com/acme/ext@main"] = pinB
+	h.written = map[string][]byte{}
+	err = h.run("extensions", "update", "entry-author")
+	if err == nil || !strings.Contains(h.errOut.String(), pinA[:12]) || !strings.Contains(h.errOut.String(), pinB[:12]) {
+		t.Errorf("update from a third party should confirm with the commits: %v\n%s", err, h.errOut.String())
+	}
+	if len(h.written) != 0 {
+		t.Errorf("wrote files before confirming: %v", writtenNames(h.written))
+	}
+	if out := h.mustRun("extensions", "update", "entry-author", "--yes"); !strings.Contains(out, "0.2.0") {
+		t.Errorf("update with --yes: %s", out)
 	}
 }
 
@@ -210,5 +260,17 @@ func TestPrivateRepoHint(t *testing.T) {
 	err := h.run("extensions", "install", "acme/secret", "--yes")
 	if err == nil || !strings.Contains(err.Error(), "GITHUB_TOKEN") {
 		t.Errorf("hint: %v", err)
+	}
+}
+
+func TestSearchStripsControlCharactersFromTheCache(t *testing.T) {
+	h, _ := catalogHarness(t)
+	// 前の版の mtb が検査せずに残したカタログの中身
+	h.mem.Write(catalogsFile, []byte(`{"catalogs":[{"name":"ideamans","source":{"url":"https://github.com/ideamans/mtb-extensions"},
+	 "catalog":{"name":"ideamans","extensions":[{"name":"entry-author","version":"0.1.0","description":"ok\u001b[2Kfake",
+	 "source":{"git":"https://github.com/ideamans/entry-author","ref":"v0.1.0"}}]}}]}`), 0o644)
+	out := h.mustRun("extensions", "search")
+	if strings.Contains(out, "\x1b") || !strings.Contains(out, "ok[2Kfake") {
+		t.Errorf("search output: %q", out)
 	}
 }

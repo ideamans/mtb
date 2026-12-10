@@ -47,6 +47,8 @@ type fakeSystem struct {
 	opened  []string
 	// reply は「ブラウザでサインインして戻ってきた」ときの問い合わせを、開いた URL から作ります。
 	reply func(opened url.Values) url.Values
+	// stray は本物の戻りより先に 127.0.0.1 の口へ届く、無関係の問い合わせです。
+	stray []url.Values
 }
 
 func (f *fakeSystem) MachineID() string { return f.machine }
@@ -62,6 +64,11 @@ type fakeCallback struct{ f *fakeSystem }
 func (c *fakeCallback) RedirectURI() string { return "http://127.0.0.1:5555/callback" }
 func (c *fakeCallback) Close()              {}
 func (c *fakeCallback) Wait(ctx context.Context) (url.Values, error) {
+	if len(c.f.stray) > 0 {
+		q := c.f.stray[0]
+		c.f.stray = c.f.stray[1:]
+		return q, nil
+	}
 	u, _ := url.Parse(c.f.opened[len(c.f.opened)-1])
 	return c.f.reply(u.Query()), nil
 }
@@ -149,6 +156,8 @@ func TestActivateLoopbackThenUse(t *testing.T) {
 			return okJSON(`{"token":"` + k.device(h.deviceID(), licNow.Add(7*24*time.Hour), proEnt) + `"}`)
 		})
 	}
+	// state の合わない戻り（手元の別のページなどから）が先に来ても、止まらずに本物を待つ
+	sys.stray = []url.Values{{"error": {"access_denied"}, "state": {"forged"}}, {"code": {"EVIL"}}}
 	out := h.mustRun("pro", "activate")
 	if !strings.Contains(out, "a@example.com") || !strings.Contains(out, "mtb-pro") {
 		t.Errorf("activate output: %s", out)

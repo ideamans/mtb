@@ -105,6 +105,12 @@ func ExitCode(err error) int {
 		}
 	}
 
+	// 別のオリジンへのリダイレクトを断った。*url.Error に包まれて net.Error に見えるが、
+	// 送り直しても直らない（接続先の URL を直す）ので 6 にしない
+	var re *api.RedirectError
+	if errors.As(err, &re) {
+		return ExitError
+	}
 	// 到達できない・時間切れはリトライの余地があるので分けます。
 	var netErr net.Error
 	if errors.As(err, &netErr) || errors.Is(err, context.DeadlineExceeded) {

@@ -30,6 +30,7 @@ import (
 
 	"github.com/ideamans/mtb/internal/i18n"
 	"github.com/ideamans/mtb/internal/spec"
+	"github.com/ideamans/mtb/internal/termsafe"
 )
 
 // ManifestFile は拡張のディレクトリに置くマニフェストの名前です。
@@ -199,6 +200,7 @@ func Load(read ReadFunc, dir string) (*Extension, error) {
 	if err := e.Manifest.validate(); err != nil {
 		return nil, err
 	}
+	e.Manifest.sanitize()
 
 	specFile := e.Manifest.Spec
 	if specFile == "" {
@@ -219,7 +221,7 @@ func Load(read ReadFunc, dir string) (*Extension, error) {
 
 	llmFile := e.Manifest.LLM
 	if raw, err := read(filepath.Join(dir, firstNonEmpty(llmFile, defaultLLMFile))); err == nil {
-		e.LLMDoc = string(raw)
+		e.LLMDoc = termsafe.Text(string(raw))
 	} else if llmFile != "" || !errors.Is(err, fs.ErrNotExist) {
 		// 明示した章が無いのは書き損じ。既定の llm.md が無いのは構わない。
 		return nil, fmt.Errorf(i18n.T("拡張 %s の章 %s を読めません: %w", "extension %s: cannot read the chapter %s: %w"), e.Name, firstNonEmpty(llmFile, defaultLLMFile), err)
@@ -236,6 +238,22 @@ func Load(read ReadFunc, dir string) (*Extension, error) {
 	return e, nil
 }
 
+// sanitize は表示に出る文字列から制御文字を落とします（termsafe）。
+func (m *Manifest) sanitize() {
+	m.Description, m.DescriptionJa = termsafe.Line(m.Description), termsafe.Line(m.DescriptionJa)
+	if r := m.Requires; r != nil && r.MTPlugin != nil {
+		r.MTPlugin.Name, r.MTPlugin.Version, r.MTPlugin.URL = termsafe.Line(r.MTPlugin.Name), termsafe.Line(r.MTPlugin.Version), termsafe.Line(r.MTPlugin.URL)
+	}
+	if c := m.Contributes; c != nil {
+		c.About = termsafe.Line(c.About)
+		for _, a := range c.Commands {
+			if a != nil {
+				a.Short, a.ShortJa = termsafe.Line(a.Short), termsafe.Line(a.ShortJa)
+			}
+		}
+	}
+}
+
 func (m *Manifest) validate() error {
 	if !namePattern.MatchString(m.Name) {
 		return fmt.Errorf(i18n.T(
@@ -244,6 +262,9 @@ func (m *Manifest) validate() error {
 	}
 	if m.Version == "" {
 		return fmt.Errorf(i18n.T("拡張 %s に version がありません", "extension %s has no version"), m.Name)
+	}
+	if !ValidVersion(m.Version) {
+		return fmt.Errorf(i18n.T("拡張 %s の version %q は版の形（0.4.0）で書いてください", "extension %s: version %q must be a version such as 0.4.0"), m.Name, m.Version)
 	}
 	if m.Description == "" {
 		return fmt.Errorf(i18n.T("拡張 %s に description がありません", "extension %s has no description"), m.Name)
@@ -258,6 +279,9 @@ func (m *Manifest) validate() error {
 		for _, a := range c.Commands {
 			if a == nil || len(a.Command) == 0 {
 				return fmt.Errorf(i18n.T("拡張 %s の contributes.commands に command の無いものがあります", "extension %s: an entry of contributes.commands has no command"), m.Name)
+			}
+			if err := checkNames(a.Command); err != nil {
+				return err
 			}
 			if !allowedTarget(a.Run) {
 				return fmt.Errorf(i18n.T(
@@ -284,6 +308,41 @@ var types = map[string]bool{
 	"object": true, "array": true, "file": true,
 }
 
+// checkNames はコマンド名・パラメータ名に制御文字が無いかです。名前は落とすと別の名前に
+// なってしまうので、断ります。
+func checkNames(names []string) error {
+	for _, n := range names {
+		if termsafe.Has(n) || strings.ContainsAny(n, " ") {
+			return fmt.Errorf(i18n.T("名前 %q に空白か制御文字があります", "the name %q contains whitespace or control characters"), n)
+		}
+	}
+	return nil
+}
+
+// validOpPath は拡張の op.Path がエンドポイントのパスだけを表しているかです。
+// クエリ（?__method=DELETE）・断片・親への移動・二重のスラッシュ・バックスラッシュ・
+// パーセントエンコード・空白と制御文字を断ります。どれも本来のエンドポイントのパスには要らず、
+// 書けると確認の判定（メソッドで決める）と実際に MT が行う操作が食い違います。
+func validOpPath(p string) bool {
+	if strings.Contains(p, "//") {
+		return false
+	}
+	for _, r := range p {
+		switch {
+		case r <= 0x20, r == 0x7f, r >= 0x80 && r <= 0x9f:
+			return false
+		case r == '?', r == '#', r == '%', r == '\\':
+			return false
+		}
+	}
+	for _, seg := range strings.Split(p, "/") {
+		if seg == ".." || seg == "." {
+			return false
+		}
+	}
+	return true
+}
+
 // Normalize は手で書いた定義の省略を補い、組み立てられない定義を弾きます。
 //
 // 拡張の定義は人が手で書くので、生成器が埋める項目（フラグ名・型）は
@@ -297,27 +356,56 @@ func Normalize(s *spec.Spec) error {
 		if len(g.Command) == 0 {
 			return errors.New(i18n.T("command の無い group があります", "a group has no command"))
 		}
+		if err := checkNames(g.Command); err != nil {
+			return err
+		}
+		g.Short = termsafe.Line(g.Short)
 	}
 	for _, c := range s.Commands {
 		where := strings.Join(c.Command, " ")
 		if len(c.Command) == 0 {
 			return errors.New(i18n.T("command の無いコマンドがあります", "a command has no command path"))
 		}
+		if err := checkNames(c.Command); err != nil {
+			return err
+		}
+		c.Short = termsafe.Line(c.Short)
 		if len(c.Ops) == 0 {
 			return fmt.Errorf(i18n.T("%s: ops が空です", "%s: ops is empty"), where)
 		}
 		for _, op := range c.Ops {
 			op.Method = strings.ToUpper(op.Method)
+			op.Summary, op.Description, op.DocURL = termsafe.Line(op.Summary), termsafe.Text(op.Description), termsafe.Line(op.DocURL)
 			if !methods[op.Method] {
 				return fmt.Errorf(i18n.T("%s: method %q は使えません", "%s: method %q is not supported"), where, op.Method)
 			}
 			if !strings.HasPrefix(op.Path, "/") {
 				return fmt.Errorf(i18n.T("%s: path は / で始めてください（%q）", "%s: path must start with / (%q)"), where, op.Path)
 			}
+			if !validOpPath(op.Path) {
+				return fmt.Errorf(i18n.T(
+					"%s: path %q は使えません（? # %% \\ .. // 空白・制御文字を含めない）",
+					"%s: path %q is not allowed (no ? # %% \\ .. // whitespace or control characters)"), where, op.Path)
+			}
 			for _, group := range [][]*spec.Param{op.PathParams, op.Query, op.Body} {
 				for _, p := range group {
 					if p.Name == "" {
 						return fmt.Errorf(i18n.T("%s: name の無いパラメータがあります", "%s: a parameter has no name"), where)
+					}
+					if err := checkNames([]string{p.Name, p.Flag}); err != nil {
+						return err
+					}
+					p.Description, p.DescriptionEn, p.Default = termsafe.Text(p.Description), termsafe.Text(p.DescriptionEn), termsafe.Line(p.Default)
+					for i, v := range p.Enum {
+						p.Enum[i] = termsafe.Line(v)
+					}
+					for i, v := range p.Fields {
+						p.Fields[i] = termsafe.Line(v)
+					}
+					// __method は MT が本来のメソッドとして読む。書けると DELETE を GET や POST に見せかけ、
+					// 破壊的な操作の確認を回避できる
+					if strings.EqualFold(p.Name, "__method") {
+						return fmt.Errorf(i18n.T("%s: パラメータ __method は使えません", "%s: the parameter __method is not allowed"), where)
 					}
 					if p.Flag == "" {
 						p.Flag = Kebab(p.Name)

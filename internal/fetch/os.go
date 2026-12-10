@@ -58,8 +58,22 @@ func (o *OS) run(ctx context.Context, dir, name string, args ...string) ([]byte,
 	return out, nil
 }
 
-// Fetch は元を取ってきます。
+// Fetch は元を取ってきます。s.Commit があれば、そのコミットの中身だと確かめられたものだけを返します。
 func (o *OS) Fetch(ctx context.Context, s Source) (*Snapshot, error) {
+	if s.Commit != "" && !ValidCommit(s.Commit) {
+		return nil, fmt.Errorf("%w: %q is not a full 40-hex commit id", ErrCommitMismatch, s.Commit)
+	}
+	snap, err := o.fetch(ctx, s)
+	if err != nil {
+		return nil, err
+	}
+	if s.Commit != "" && snap.Commit != s.Commit {
+		return nil, fmt.Errorf("%w: want %s, got %q", ErrCommitMismatch, s.Commit, snap.Commit)
+	}
+	return snap, nil
+}
+
+func (o *OS) fetch(ctx context.Context, s Source) (*Snapshot, error) {
 	if owner, repo, ok := s.GitHub(); ok {
 		snap, err := o.fetchGitHub(ctx, owner, repo, s)
 		if err == nil {
@@ -124,6 +138,11 @@ func (o *OS) fetchGitHub(ctx context.Context, owner, repo string, s Source) (*Sn
 	if ref == "" {
 		ref = "HEAD"
 	}
+	// コミットを固定したなら、名前（ref）ではなくそのコミットの tar.gz を取る。
+	// 名前で取ってから別の口で sha を聞くと、取った中身と sha が結び付かない
+	if s.Commit != "" {
+		ref = s.Commit
+	}
 	url := fmt.Sprintf("%s/%s/%s/tar.gz/%s", codeload, owner, repo, ref)
 	// public なら認証なしで取れる。取れなければトークンを付けて取り直す（private）
 	resp, err := o.do(ctx, url, "", "")
@@ -149,6 +168,10 @@ func (o *OS) fetchGitHub(ctx context.Context, owner, repo string, s Source) (*Sn
 		return nil, err
 	}
 	snap := &Snapshot{Files: files}
+	if s.Commit != "" {
+		snap.Commit = s.Commit
+		return snap, nil
+	}
 	// commit は取れなくても入れられる（突き合わせが要るときは呼び出し側が断る）
 	if r, err := o.do(ctx, fmt.Sprintf("%s/repos/%s/%s/commits/%s", api, owner, repo, ref), token, "application/vnd.github.sha"); err == nil {
 		if r.StatusCode == http.StatusOK {
@@ -210,13 +233,22 @@ func untar(r io.Reader, subdir string) (map[string][]byte, error) {
 	return files, nil
 }
 
+// gitSafe は git に付ける設定です。file:// と ext::（任意のコマンド）を、サブモジュールや
+// リダイレクトの先も含めて使わせない。
+func gitSafe() []string {
+	return []string{"-c", "protocol.ext.allow=never", "-c", "protocol.file.allow=never"}
+}
+
 func (o *OS) fetchGit(ctx context.Context, s Source) (*Snapshot, error) {
 	tmp, err := os.MkdirTemp("", "mtb-fetch-")
 	if err != nil {
 		return nil, err
 	}
 	defer os.RemoveAll(tmp)
-	args := []string{"clone", "--depth", "1", "--quiet"}
+	if !ValidURL(s.URL) {
+		return nil, fmt.Errorf("%w: %q (only https://, ssh:// and git@host:path are allowed)", ErrBadURL, s.URL)
+	}
+	args := append(gitSafe(), "clone", "--depth", "1", "--quiet")
 	if s.Ref != "" {
 		args = append(args, "--branch", s.Ref)
 	}
@@ -230,6 +262,22 @@ func (o *OS) fetchGit(ctx context.Context, s Source) (*Snapshot, error) {
 	snap := &Snapshot{Files: map[string][]byte{}}
 	if out, err := o.run(ctx, tmp, "git", "rev-parse", "HEAD"); err == nil {
 		snap.Commit = strings.TrimSpace(string(out))
+	}
+	if s.Commit != "" && snap.Commit != s.Commit {
+		// ref が先へ進んでいれば、固定したコミットを直に取りにいく（取れなければ断る）
+		if _, err := o.run(ctx, tmp, "git", append(gitSafe(), "fetch", "--depth", "1", "--quiet", "origin", s.Commit)...); err != nil {
+			return nil, fmt.Errorf("%w: %s is not at %s and cannot be fetched (%v)", ErrCommitMismatch, s.Commit, s.String(), err)
+		}
+		if _, err := o.run(ctx, tmp, "git", "checkout", "--quiet", "--detach", s.Commit); err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrCommitMismatch, err)
+		}
+		snap.Commit = ""
+		if out, err := o.run(ctx, tmp, "git", "rev-parse", "HEAD"); err == nil {
+			snap.Commit = strings.TrimSpace(string(out))
+		}
+		if snap.Commit != s.Commit {
+			return nil, fmt.Errorf("%w: want %s, got %q", ErrCommitMismatch, s.Commit, snap.Commit)
+		}
 	}
 	total := 0
 	err = filepath.WalkDir(tmp, func(p string, d fs.DirEntry, err error) error {

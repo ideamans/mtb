@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -138,12 +139,17 @@ func (a *App) log(level, event, msg string, fields map[string]any) {
 
 // redactArgs はコマンドラインを残せる形にします。秘密らしい名前のフラグの値は伏せ、
 // 長い値（--entry の JSON など）は切り詰めます。
+//
+// 値が key=value の形（--set entry.password=…・--query・--form・call --path）なら、key が
+// 秘密らしいときに値を伏せます。license set の引数（トークンそのもの）は名前に関係なく伏せます。
 func redactArgs(args []string) []string {
 	out := make([]string, 0, len(args))
 	hideNext := false
+	// license set の後ろの位置引数はトークン。どのフラグが値を取るかはここでは分からないので、
+	// license と set を見たあとの「-」以外の値はすべて伏せる（伏せすぎても困らない）
+	sawLicense, inLicenseSet := false, false
 	for _, s := range args {
-		switch {
-		case hideNext:
+		if hideNext {
 			hideNext = false
 			if !strings.HasPrefix(s, "-") {
 				out = append(out, "[redacted]")
@@ -153,10 +159,11 @@ func redactArgs(args []string) []string {
 		if strings.HasPrefix(s, "-") && s != "-" {
 			name := strings.TrimLeft(s, "-")
 			if k, v, ok := strings.Cut(name, "="); ok {
-				if api.IsSecretName(k) {
+				switch {
+				case api.IsSecretName(k), inLicenseSet:
 					out = append(out, s[:len(s)-len(v)]+"[redacted]")
-				} else {
-					out = append(out, s[:len(s)-len(v)]+api.RedactValue(v, runArgLimit))
+				default:
+					out = append(out, s[:len(s)-len(v)]+redactArgValue(v))
 				}
 				continue
 			}
@@ -164,9 +171,34 @@ func redactArgs(args []string) []string {
 			hideNext = api.IsSecretName(name)
 			continue
 		}
-		out = append(out, api.RedactValue(s, runArgLimit))
+		switch {
+		case inLicenseSet && s != "-":
+			out = append(out, "[redacted]")
+			continue
+		case s == "license":
+			sawLicense = true
+		case s == "set" && sawLicense:
+			inLicenseSet = true
+		}
+		out = append(out, redactArgValue(s))
 	}
 	return out
+}
+
+// redactArgValue は1つの値を残せる形にします。key=value で key が秘密らしければ値を伏せます。
+func redactArgValue(s string) string {
+	if k, _, ok := strings.Cut(s, "="); ok && isSecretArgKey(k) {
+		return k + "=[redacted]"
+	}
+	return api.RedactValue(s, runArgLimit)
+}
+
+// secretArgKey は --set などの key の末尾が key（api_key・private_key・license.key など）のものです。
+// api.IsSecretName が拾わない形だけを足します。
+var secretArgKey = regexp.MustCompile(`(?i)(^|[._-])(private[_-]?|license[_-]?)?key$`)
+
+func isSecretArgKey(k string) bool {
+	return k != "" && !strings.ContainsAny(k, " \t\n{\"") && (api.IsSecretName(k) || secretArgKey.MatchString(k))
 }
 
 // beginRun は実行の始まりを残し、1日1回の片付けをします。

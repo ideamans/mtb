@@ -29,7 +29,22 @@ type Source struct {
 	Ref string `json:"ref,omitempty"`
 	// Subdir はリポジトリの中のディレクトリ。空なら根。
 	Subdir string `json:"subdir,omitempty"`
+	// Commit は中身を固定するコミット（40桁の16進）。カタログが commit を書いたときだけ入る。
+	// 空でなければ、そのコミットの中身だと確かめられたときだけ取ってきたことにする（確かめられなければ断る）。
+	// 取ってくるときの指定なので、記録（catalogs.json・.mtb-install.json）には残さない。
+	Commit string `json:"-"`
 }
+
+var fullSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+// ValidCommit はコミットの指定が40桁の16進（小文字）かです。短い形は別のコミットと前方一致しうるので断る。
+func ValidCommit(c string) bool { return fullSHA.MatchString(c) }
+
+// ErrBadURL は、取ってくる元に使えない URL です（ValidURL）。
+var ErrBadURL = errors.New("fetch: unsupported repository URL")
+
+// ErrCommitMismatch は、固定したコミットの中身だと確かめられなかったことです。
+var ErrCommitMismatch = errors.New("fetch: could not verify the pinned commit")
 
 // String は `URL[@ref][#subdir]` の形です。
 func (s Source) String() string {
@@ -83,8 +98,7 @@ func Parse(arg string) (Source, bool) {
 	case shorthand.MatchString(arg) && !strings.HasPrefix(arg, "."):
 		m := shorthand.FindStringSubmatch(arg)
 		s.URL = "https://github.com/" + m[1] + "/" + strings.TrimSuffix(m[2], ".git")
-	case strings.HasPrefix(arg, "https://"), strings.HasPrefix(arg, "http://"),
-		strings.HasPrefix(arg, "ssh://"), strings.HasPrefix(arg, "git@"):
+	case ValidURL(arg):
 		s.URL = arg
 		if m := githubHTTP.FindStringSubmatch(arg); m != nil {
 			s.URL = "https://github.com/" + m[1] + "/" + m[2]
@@ -94,6 +108,27 @@ func Parse(arg string) (Source, bool) {
 	}
 	return s, true
 }
+
+// ValidURL は取ってくる元に使ってよい URL かです。https://・ssh://・git@host:path だけを通します。
+// git は file://・ext::（任意のコマンドを走らせる）・手元のパス・http://（途中で書き換えられる）も
+// 受け付けるので、カタログや引数から来た URL を git に渡す前にここで絞ります。
+func ValidURL(u string) bool {
+	for _, r := range u {
+		if r <= 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	switch {
+	case strings.HasPrefix(u, "https://"), strings.HasPrefix(u, "ssh://"):
+		return len(u) > len("https://") && !strings.Contains(u, "::")
+	case strings.HasPrefix(u, "git@"):
+		host, _, ok := strings.Cut(strings.TrimPrefix(u, "git@"), ":")
+		return ok && scpHost.MatchString(host)
+	}
+	return false
+}
+
+var scpHost = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.-]*$`)
 
 // GitHub は GitHub のリポジトリなら owner と repo を返します。
 func (s Source) GitHub() (owner, repo string, ok bool) {

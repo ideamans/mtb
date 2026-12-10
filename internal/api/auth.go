@@ -181,7 +181,7 @@ func (c *Client) Logout(ctx context.Context) error {
 // newSessionRequest は「アクセストークンではなくセッションID」で認証する
 // リクエストを組み立てます。トークンの取り直しとサインアウトだけがこの形です。
 func (c *Client) newSessionRequest(ctx context.Context, method, path string, form url.Values, sessionID string) (*http.Request, error) {
-	req, err := http.NewRequestWithContext(ctx, method, c.URL(path, nil), formBody(form))
+	req, err := http.NewRequestWithContext(sameOriginOnly(ctx), method, c.URL(path, nil), formBody(form))
 	if err != nil {
 		return nil, err
 	}

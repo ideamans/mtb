@@ -163,6 +163,23 @@ func TestRunLogRedactsArgsAndDebugDetails(t *testing.T) {
 	if strings.Contains(joined, "x1") || strings.Contains(joined, "x2") || strings.Contains(joined, "x3") || !strings.Contains(joined, "--site-id 1") {
 		t.Errorf("redactArgs = %v", got)
 	}
+
+	// --set などの key=value は key で判断する。license set の引数（トークン）は名前に関係なく伏せる
+	got = redactArgs([]string{"sites", "users", "create", "--set", "user.password=s1", "--set=user.api_password=s2",
+		"--form", "api_key=s3", "--query", "license.key=s4", "--set", "user.name=alice",
+		"--profile", "prod", "license", "set", "mtblic1.s5"})
+	joined = strings.Join(got, " ")
+	for _, secret := range []string{"s1", "s2", "s3", "s4", "s5"} {
+		if strings.Contains(joined, secret) {
+			t.Errorf("redactArgs leaks %s: %v", secret, got)
+		}
+	}
+	if !strings.Contains(joined, "user.name=alice") || !strings.Contains(joined, "--profile prod") || !strings.Contains(joined, "user.password=[redacted]") {
+		t.Errorf("redactArgs = %v", got)
+	}
+	if got := redactArgs([]string{"license", "set", "-"}); strings.Join(got, " ") != "license set -" {
+		t.Errorf("stdin marker should stay: %v", got)
+	}
 }
 
 func TestLogsOffAndCompletionAreQuiet(t *testing.T) {
