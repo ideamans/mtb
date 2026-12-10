@@ -263,6 +263,11 @@ studio のサーバは `mtb history|logs --format json [--grep] [--profile] [--c
 の3つを揃える。テストとリリースワークフローが不一致を検出する。手順は
 `plugins/mtb/PUBLISH.md`。
 
+**リポジトリは immutable releases と ruleset で守っている**（2026-12-09〜。脆弱性診断の F-H3）。
+`v*` のタグは消せず付け替えられない（打ち間違えたら次の版を出す）。main は削除と force push が禁止（直接の push はできる）。
+公開したリリースには資産を足せないので、goreleaser は下書きで作り、`release.yml` の最後の step が公開する。
+Actions の既定の権限は読み取りだけで、書き込みが要る workflow は `permissions:` を書く。
+
 ## 確認
 
 ```bash

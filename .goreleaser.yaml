@@ -28,3 +28,8 @@ archives:
 
 changelog:
   sort: asc
+
+# リポジトリは immutable releases（2026-12-09〜）。公開したリリースには資産を足せないので、
+# 下書きで作って資産を上げ、最後に workflow が公開する（release.yml の「リリースを公開」）
+release:
+  draft: true
