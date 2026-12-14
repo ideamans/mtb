@@ -1164,6 +1164,9 @@ mtb sites pages update 1 7 --page '{"status":"Publish","folder":{"id":4}}' --pub
 | ページをフォルダの basename で選り分けたら、全部が「該当なし」になる | ページの一覧の `folder` は `id`・`label`・`parent` だけで、`basename` を持たない | `mtb sites folders list` で basename → id を引き、`folder.id` で比べる。**消す処理で間違えると自前のページまで消える** |
 | コンテンツタイプのフィールドを作ったら 500（`Unexpected reference type in _macrowave`）。以後そのタイプの get・fields list・delete がすべて 500 | フィールドの `options` に JSON の真偽値（`"multiple": false` など）を入れた。サーバが壊れた形で保存する（mtb が警告する） | `options` に真偽値を入れない（`required` はフィールド直下なので構わない）。壊れたタイプは `delete --yes` で消える（500 を返しても一覧からは消える）。作り直す |
 | コンテンツデータの URL の最後の段が 40 桁の英数字になった | `identifier` を送った。API の項目名は `basename`（mtb が警告する） | `basename` に入れて作り直す（MT 9.3.1 で確認） |
+| 記事の日付が全部「今日」になった（エラーは出ない） | 公開日を `authoredOn` で送った。Data API の項目名は **`date`**。知らない項目は黙って捨てられる | `date` で更新し直す（MT 9.3.1 で確認）。作ったら `--fields date` で読み戻す |
+| コンテンツタイプのフィールドを作ると 409（型の名前が違う） | 型名を推測した（`check_box` など） | 型名は `checkboxes`・`radio_button`・`asset_image` のように MT の内部名。迷ったら既存のフィールドを `get` して `type` を見る |
+| コンテンツデータの Markdown の欄が、変換されずに1つの段落の塊で出る | API で入れると、データの項目ごとの `format` が `null` になる | 値と一緒に項目へ `"format":"markdown"` を付けて送る（MT 9.3.1 で確認） |
 | ウェブページの本文が空 | 記事の癖で `text` を送った。ページの本文も `body`（mtb が警告する） | `body` で更新し直す |
 | サイトを作っただけで `/index.html` `styles.css` `atom.xml` などが公開される。ページを作ると `/<basename>.html` も出る | `sites create` は既定のテーマ（MT 9.3 なら `eigerwand`）のテンプレートとサンプルのページを入れる | 自前のテンプレートで組むなら、既定のテンプレートとサンプルを消す。**書き出し済みのファイルは MT も mtb も消さない**ので、先に中身を空にして公開してから消すか、サーバ側で消してもらう（人の作業） |
 | テンプレートの公開が `403 Do not have permission to publish a template`（管理者なのに） | テンプレートが `<mt:Include module="…">` で、MT にまだ無いモジュールを読んでいる。**未定義のタグ（打ち間違い・入っていないプラグインのタグ・起動後に作ったカスタムフィールドのタグ）や閉じ忘れでも同じ 403 になる**。MT のログにも原因が出ない | 権限ではない。読んでいるモジュールを先に作る。それでも出るなら、テンプレートを小さく分けて書き出し、どのタグで落ちるかを切り分ける |

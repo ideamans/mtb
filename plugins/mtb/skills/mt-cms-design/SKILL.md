@@ -198,7 +198,7 @@ curl -s http://<host>/ | grep -c '</mt:'                           # タグの�
 ## 詰まったら
 
 ```bash
-mtb llm | head -80          # 鉄則と失敗モード
+mtb llm --section 失敗モード  # 罠の一覧（頭だけ読まない。章は mtb llm --toc）
 mtb endpoints list          # そのMTが実際に持つ機能（版によって無いものがある）
 mtb <コマンド> --help        # パラメータと公式リファレンスへのリンク
 ```
