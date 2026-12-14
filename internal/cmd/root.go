@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ideamans/go-llm-cli-kit/llmcmd"
 	"github.com/spf13/cobra"
 
 	"github.com/ideamans/mtb/internal/api"
@@ -26,7 +25,7 @@ import (
 // plugins/mtb/.claude-plugin/plugin.json の version と
 // 一致していることをテストが、git タグと一致していることをリリース
 // ワークフローが検査します。
-const PluginVersion = "0.7.0"
+const PluginVersion = "0.7.1"
 
 // Version はビルド時に -ldflags で上書きされるバージョン文字列です。
 var Version = PluginVersion
@@ -166,7 +165,7 @@ func New(env *Env, args ...string) *App {
 	// ぶつからないかを確かめるためです。
 	a.addExtensionCommands()
 	a.warnExtensionErrors()
-	llmcmd.AddTo(a.root, LLMConfig(a.loadedExtensions...))
+	a.addLLMCmd()
 	return a
 }
 

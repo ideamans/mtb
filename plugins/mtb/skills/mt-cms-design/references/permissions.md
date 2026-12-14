@@ -135,12 +135,21 @@ mtb users update 2 --user '{"systemPermissions":["sign_in_data_api","create_site
 `manage_content_data` はサイト内の全コンテンツタイプに効くが、**特定のタイプだけに絞れる**。
 さらに**コンテンツフィールド単位で編集権限を付けられる**ので、作成者に触らせたくない項目を守れる。
 
-キーは `manage_content_data:<コンテンツタイプのUUID>` の形で、タイプごとに違う。
-タイプ単位では次が使える。
+キーは `<権限>:<コンテンツタイプのUUID>` の形で、タイプごとに違う。
+タイプ単位では次が使える（MT 9.3.1 で、Data API の `roles create` で保存できることを確かめた）。
 
-- コンテンツデータの管理（そのタイプの全データの作成と管理）
-- コンテンツデータの作成
-- コンテンツデータの公開
-- すべてのコンテンツデータの編集
+| キー | 中身 |
+| --- | --- |
+| `manage_content_data:<UUID>` | コンテンツデータの管理（そのタイプの全データの作成と管理） |
+| `create_content_data:<UUID>` | コンテンツデータの作成 |
+| `publish_content_data:<UUID>` | コンテンツデータの公開 |
+| `edit_all_content_data:<UUID>` | すべてのコンテンツデータの編集 |
+
+**`content_type:<UUID>-content_data:create` のような形は黙って捨てられる**（エラーにならない。mtb が警告する）。
+ロールを作ったら `mtb roles get <id> --fields permissions` で読み戻して確かめる。
+
+**独自のロールにアセットの編集系の権限が無いと、担当者がアセットを選ぶ窓でサムネイルがほとんど出ない**
+（MT 9.3.1 で観測。組み込みのロールでは出る）。足せば出るが、アセットの編集・削除まで許すことになる。
+どちらにするかを設計で決め、足さないなら運用マニュアルに「ファイル名で探す」と書く。
 
 ロールを組む前に `mtb sites content-types list <site> --fields id,name` で対象を確認する。

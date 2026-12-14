@@ -828,10 +828,23 @@ mtb api POST /sites/1/entries --form 'entry={"title":"x"}'
 バイナリに埋め込まれているのでオフラインでも動きます。
 
 ```bash
-mtb llm                  # Markdown
-mtb llm --format json    # 章ごとのJSON配列
-mtb --llm                # 非推奨エイリアス。どの位置でも動作
+mtb llm                         # Markdown
+mtb llm --toc                   # 章の目次（見出し・行・行数）
+mtb llm --section 失敗モード     # 見出しにこの語を含む章だけ（繰り返せる）
+mtb llm --format json           # 章ごとのJSON配列
+mtb --llm                       # 非推奨エイリアス。どの位置でも動作
 ```
+
+リファレンスは千行を超えるので、エージェントは頭だけ読んで終えがちです。後ろにある
+「失敗モード」が読まれず、書いてある罠を踏み直すことがありました。`--toc` と `--section` で
+要る章を丸ごと読ませてください。
+
+**送る前の取り違えの警告。** リソース本体（`--page` `--entry` `--content-data` `--content-field`
+`--template` `--templatemap` `--role`）に、MT が黙って受け付けてしまう取り違えがあると、
+送る前に標準エラーへ「警告:」を出します（送信は止めません）。ページの本文を `text` で送る、
+ページの更新で `folder` を送らない、コンテンツデータに `identifier`、フィールドの `options` に真偽値、
+テンプレートの `contentType` を文字列で、マッピングの出力パスを `filePath` で、ロールの権限名を
+`content_type:<UUID>-…` の形で、の7つです。
 
 Claude Code ではプラグインを導入すると6つのスキルが使えます。
 

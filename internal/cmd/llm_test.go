@@ -82,3 +82,41 @@ func TestCatalogCoversGeneratedCommands(t *testing.T) {
 		}
 	}
 }
+
+// 長いリファレンスは頭だけ読まれる。目次から章を選んで丸ごと読めること。
+func TestLLMSectionAndTOC(t *testing.T) {
+	h := newHarness(t)
+	h.mustRun("llm", "--toc")
+	toc := h.out.String()
+	for _, want := range []string{"失敗モード", "鉄則", "本文の書式"} {
+		if !strings.Contains(toc, want) {
+			t.Errorf("目次に %q がありません", want)
+		}
+	}
+	if strings.Contains(toc, "| 症状 |") {
+		t.Error("目次に本文が混ざっています")
+	}
+
+	h = newHarness(t)
+	h.mustRun("llm", "--section", "失敗モード")
+	got := h.out.String()
+	if !strings.HasPrefix(got, "## 失敗モード") || !strings.Contains(got, "`body`") {
+		t.Errorf("失敗モードの章が丸ごと出ていません: %.200q", got)
+	}
+	if strings.Contains(got, "## 鉄則") {
+		t.Error("ほかの章まで出ています")
+	}
+
+	// コードブロックの中の # コメントで章が切れない
+	for _, ch := range splitChapters("## A\n```bash\n# comment\n## not a heading\n```\ntext\n## B\nb\n") {
+		if ch.Title == "A" && !strings.Contains(ch.Body, "text") {
+			t.Errorf("フェンスの中で章が切れています: %q", ch.Body)
+		}
+	}
+
+	h = newHarness(t)
+	err := h.run("llm", "--section", "存在しない章")
+	if ExitCode(err) != ExitUsage {
+		t.Errorf("見つからないときは使い方の誤り: %v", err)
+	}
+}

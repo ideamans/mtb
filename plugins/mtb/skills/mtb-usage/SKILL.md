@@ -100,11 +100,21 @@ It only covers this machine. Everyone's operations live on the server in MtbPro 
 ## 2. Read the reference before composing commands
 
 ```bash
-mtb llm | head -120        # rules, auth, workflows, failure modes
-mtb llm                    # everything, including the command catalogue
+mtb llm --toc                       # table of contents: every chapter with its line count
+mtb llm --section 鉄則               # the rules
+mtb llm --section 失敗モード          # known traps — read ALL of it before writing to MT
+mtb llm --section 本文の書式          # before writing templates or bodies
+mtb llm                             # everything, including the command catalogue
 ```
 
 It is embedded in the binary, so it always matches the version installed.
+
+**The reference is over a thousand lines; do not read only its head.** The failure modes
+(`失敗モード`) are near the end, and agents that stopped at `head` stepped on traps that were
+already written down (a page body sent as `text` instead of `body` came out empty).
+Before the first write to MT, read the whole `失敗モード` chapter with `--section`.
+mtb also prints `警告:` / `Warning:` before sending a body with a known mix-up; read it
+before you retry.
 
 **Installed extensions add commands and a chapter.** An extension gives the
 endpoints an MT plugin adds (`mtb sites entries author update`, for example)

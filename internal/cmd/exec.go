@@ -318,6 +318,7 @@ func (a *App) buildRequest(cmd *cobra.Command, op *spec.Operation, pathValues ma
 	if err := a.applySets(cmd, op, bodies); err != nil {
 		return nil, err
 	}
+	a.lintBodies(op, bodies)
 
 	for _, p := range op.Body {
 		v, ok := flagValue(cmd, p.Flag)
