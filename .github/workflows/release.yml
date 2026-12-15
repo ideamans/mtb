@@ -31,10 +31,14 @@ jobs:
             exit 1
           fi
 
+      # リリースノートは CHANGELOG.md のその版の節（節が無ければ止める）
+      - name: リリースノートを CHANGELOG.md から取り出す
+        run: scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
+
       - uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6.4.0
         with:
           version: "~> v2"
-          args: release --clean
+          args: release --clean --release-notes ${{ runner.temp }}/release-notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

@@ -10,6 +10,10 @@
 3. `claude plugin validate plugins/mtb`.
 4. Bump `PluginVersion` and `plugin.json.version` together, in the same commit
    as the release tag. The release workflow refuses a mismatched tag.
+5. Add the version's section to `CHANGELOG.md` (`## [x.y.z] - YYYY-MM-DD`), in
+   the same commit. The GitHub release notes are taken from that section by
+   `scripts/release-notes.sh`; `TestChangelogHasPluginVersion` and the release
+   workflow both fail without it.
 
 ## Registering in the marketplace (first release only)
 

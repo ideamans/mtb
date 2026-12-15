@@ -936,6 +936,10 @@ spec.json の作り直しは `make spec` を別に流します。
 `internal/gen-spec` は名前が衝突したら黙って畳まずに失敗します。落ちたら
 overrides の表に理由つきで名前を足してください。
 
+## 変更履歴
+
+版ごとの変更は [CHANGELOG.md](CHANGELOG.md)。GitHub Releases のリリースノートも同じ内容です。
+
 ## ライセンス
 
 MIT

@@ -260,8 +260,10 @@ studio のサーバは `mtb history|logs --format json [--grep] [--profile] [--c
 ## リリース
 
 `PluginVersion`（`internal/cmd/root.go`）と `plugin.json` の `version` と git タグ
-の3つを揃える。テストとリリースワークフローが不一致を検出する。手順は
-`plugins/mtb/PUBLISH.md`。
+の3つを揃え、**`CHANGELOG.md` にその版の節を足す**（2026-12-16〜）。テストとリリースワークフローが
+不一致と節の書き忘れを検出する。GitHub Releases の本文は、goreleaser がコミットを並べたものではなく、
+`scripts/release-notes.sh` が CHANGELOG.md から取り出した節。次に出す変更は `## [Unreleased]` に溜めておいてよい。
+手順は `plugins/mtb/PUBLISH.md`。
 
 **リポジトリは immutable releases と ruleset で守っている**（2026-12-09〜。脆弱性診断の F-H3）。
 `v*` のタグは消せず付け替えられない（打ち間違えたら次の版を出す）。main は削除と force push が禁止（直接の push はできる）。
