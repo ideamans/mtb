@@ -31,7 +31,7 @@ func (a *App) writeResponse(resp *api.Response) error {
 	}
 	if a.g.outFile != "" {
 		if a.env.WriteFile == nil {
-			return errors.New(i18n.T("--out はこの実行環境では使えません", "--out is not available in this environment"))
+			return errors.New(i18n.T("--out はこの実行環境では使用できません", "--out is not available in this environment"))
 		}
 		if err := a.env.WriteFile(a.g.outFile, body); err != nil {
 			return err
@@ -84,7 +84,7 @@ func (a *App) formatBody(resp *api.Response) ([]byte, error) {
 func (a *App) extractField(resp *api.Response) ([]byte, error) {
 	if a.g.format == "raw" {
 		return nil, usagef("%s", i18n.T(
-			"--format raw と --extract は同時に使えません（raw は無加工という意味です）",
+			"--format raw と --extract は同時に指定できません（raw は無加工という意味です）",
 			"--format raw and --extract cannot be used together (raw means untouched)"))
 	}
 	if !json.Valid(resp.Body) {
@@ -126,7 +126,7 @@ func walkPath(doc any, path []string) (any, error) {
 			v, ok := node[key]
 			if !ok {
 				return nil, fmt.Errorf(i18n.T(
-					"--extract %s: 応答にありません。ここにあるのは %s",
+					"--extract %s: 応答に含まれていません。この階層にある項目: %s",
 					"--extract %s: not in the response. What is here: %s"), where, joinKeys(node))
 			}
 			cur = v
@@ -135,13 +135,13 @@ func walkPath(doc any, path []string) (any, error) {
 			if err != nil {
 				// 配列に名前で入ろうとしている。件数の話をしても伝わらない。
 				return nil, fmt.Errorf(i18n.T(
-					"--extract %s: ここは %d 件の配列なので、%s ではなく数字の添字が要ります（items.0.name のように）",
+					"--extract %s: ここは %d 件の配列なので、%s ではなく数値の添字が必要です（items.0.name のように）",
 					"--extract %s: this is an array of %d, so it needs a numeric index, not %s (as in items.0.name)"),
 					where, len(node), key)
 			}
 			if n < 0 || n >= len(node) {
 				return nil, fmt.Errorf(i18n.T(
-					"--extract %s: 配列の %d 件目は取れません（%d 件あります）",
+					"--extract %s: 配列の %d 件目は取得できません（全 %d 件）",
 					"--extract %s: cannot take item %d of the array (it has %d)"), where, n, len(node))
 			}
 			cur = node[n]
@@ -198,7 +198,7 @@ func (a *App) writeResponseFields(resp *api.Response, fields string) error {
 	// 属性名の綴り違いはよくあるので、その応答が持っている名前を教える。
 	if len(available) > 0 {
 		fmt.Fprintf(a.env.Err, i18n.T(
-			"--fields の %s はこの応答にありません。使える属性: %s\n",
+			"--fields の %s はこの応答にありません。使用できる属性: %s\n",
 			"--fields: %s is not in this response. Available fields: %s\n"),
 			strings.Join(wanted, ","), strings.Join(available, ", "))
 	}
@@ -324,7 +324,7 @@ func (a *App) warnEmptyFields(resp *api.Response, fields string) {
 	}
 	fmt.Fprintf(a.env.Err, i18n.T(
 		"--fields の %s はこの応答に1つも一致しませんでした。"+
-			"このエンドポイントはサーバ側で絞るので、使える属性名は --fields を外すと分かります\n",
+			"このエンドポイントはサーバ側で絞るので、使用できる属性名は --fields を外すと確認できます\n",
 		"--fields: none of %s matched this response. "+
 			"This endpoint filters on the server, so drop --fields to see what it has\n"), fields)
 }

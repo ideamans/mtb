@@ -252,7 +252,7 @@ func TestRefreshRefusedOrOffline(t *testing.T) {
 	did := h.deviceID()
 	h.mem.Write(licenseFile, []byte(k.device(did, licNow.Add(24*time.Hour), proEnt)), 0o600)
 	h.reply(stub{status: 403, body: `{"error":"revoked","code":"device_revoked"}`, contentType: "application/json"})
-	if err := updateAuthor(h); ExitCode(err) != ExitLicense || !strings.Contains(err.Error(), "外されて") {
+	if err := updateAuthor(h); ExitCode(err) != ExitLicense || !strings.Contains(err.Error(), "解除されて") {
 		t.Errorf("revoked: %v", err)
 	}
 
@@ -267,7 +267,7 @@ func TestRefreshRefusedOrOffline(t *testing.T) {
 
 	// つながらず期限切れなら 9
 	h.mem.Write(licenseFile, []byte(k.device(did, licNow.Add(-time.Hour), proEnt)), 0o600)
-	if err := updateAuthor(h); ExitCode(err) != ExitLicense || !strings.Contains(err.Error(), "つながりません") {
+	if err := updateAuthor(h); ExitCode(err) != ExitLicense || !strings.Contains(err.Error(), "接続できません") {
 		t.Errorf("expired offline: %v", err)
 	}
 }

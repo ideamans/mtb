@@ -138,9 +138,9 @@ func (a *App) newTemplatePullCmd() *cobra.Command {
 		Short: i18n.T("テンプレートをディレクトリに書き出す", "Write the templates out to a directory"),
 		Long: i18n.T(
 			"サイトのテンプレートを1つ1ファイルで書き出し、種別や出力ファイル名を\n"+
-				manifestFile+" に記録します。Git で管理して push で戻せます。\n\n"+
-				"**手元のファイルは上書きされます。** 書き換えたまま pull すると\n"+
-				"消えるので、先に commit しておくか --dry-run で確かめてください。\n\n"+
+				manifestFile+" に記録します。Git で管理し、push で MT に反映できます。\n\n"+
+				"**ローカルのファイルは上書きされます。** 変更したまま pull すると\n"+
+				"変更が失われるため、先に commit しておくか --dry-run で確認してください。\n\n"+
 				"アーカイブマッピングは対象外です（sites templates templatemaps で扱います）。",
 			"Write each template of a site to its own file, recording the type and\n"+
 				"output file name in "+manifestFile+". Keep it in Git and send it back with push.\n\n"+
@@ -164,13 +164,13 @@ func (a *App) newTemplatePushCmd() *cobra.Command {
 	var dir string
 	cmd := &cobra.Command{
 		Use:   i18n.T("push <サイトID>", "push <site-id>"),
-		Short: i18n.T("ディレクトリのテンプレートを MT に戻す", "Send the templates in a directory back to MT"),
+		Short: i18n.T("ディレクトリのテンプレートを MT に反映する", "Send the templates in a directory back to MT"),
 		Long: i18n.T(
-			manifestFile+" に載っているものを MT に戻します。ID があれば更新し、\n"+
-				"無ければ新規に作って採番された ID を書き戻します。\n\n"+
-				"**MT にあって手元に無いテンプレートには触れません。** 消したいときは\n"+
-				"sites templates delete を使ってください（取り違えると戻せないので、\n"+
-				"まとめて消すことはしません）。",
+			manifestFile+" に記載されているものを MT に反映します。ID があれば更新し、\n"+
+				"無ければ新規に作成し、採番された ID を書き戻します。\n\n"+
+				"**MT にあってローカルに無いテンプレートは変更しません。** 削除する場合は\n"+
+				"sites templates delete を使用してください（誤って削除すると元に戻せないため、\n"+
+				"一括削除は行いません）。",
 			"Send what is listed in "+manifestFile+" back to MT. Entries with an ID are\n"+
 				"updated; entries without one are created and the new ID is written back.\n\n"+
 				"**Templates that exist on MT but not here are left alone.** To remove one,\n"+
@@ -199,7 +199,7 @@ func (a *App) syncSiteID(args []string) (string, error) {
 	}
 	if r.SiteID == "" {
 		return "", usagef("%s", i18n.T(
-			"サイトIDが要ります（mtb profile set --site-id <ID> で既定にもできます）",
+			"サイトIDが必要です（mtb profile set --site-id <ID> で既定値を設定することもできます）",
 			"a site ID is required (or set a default with mtb profile set --site-id <ID>)"))
 	}
 	return r.SiteID, nil
@@ -266,7 +266,7 @@ func (a *App) pushTemplates(ctx context.Context, siteID, dir string) error {
 	}
 	if m.SiteID != "" && m.SiteID != siteID {
 		return usagef(i18n.T(
-			"%s はサイト %s のものです。サイト %s に戻すなら %s の siteId を直してください",
+			"%s はサイト %s のものです。サイト %s に反映する場合は %s の siteId を修正してください",
 			"%s belongs to site %s, not site %s; change siteId in %s if that is intended"),
 			manifestFile, m.SiteID, siteID, manifestFile)
 	}
@@ -313,14 +313,14 @@ func (a *App) pushTemplates(ctx context.Context, siteID, dir string) error {
 
 	if len(changed) == 0 && pendingMaps == 0 {
 		fmt.Fprintf(a.env.Err, i18n.T(
-			"変わっているものはありません（%d 件を確認）\n",
+			"変更されたものはありません（%d 件を確認）\n",
 			"Nothing has changed (%d templates checked)\n"), len(m.Templates))
 		return a.reportUntracked(current, m)
 	}
 
 	if !a.g.dryRun {
 		ok, err := a.confirm(fmt.Sprintf(i18n.T(
-			"%sに対して、テンプレート %d 件とアーカイブマッピング %d 件を書き換えます。よろしいですか？",
+			"%sに対して、テンプレート %d 件とアーカイブマッピング %d 件を更新します。よろしいですか？",
 			"On %s, %d templates and %d archive mappings will be rewritten. Continue?"),
 			a.target(), len(changed), pendingMaps))
 		if err != nil {
@@ -370,7 +370,7 @@ func (a *App) pushTemplates(ctx context.Context, siteID, dir string) error {
 		resp, err := client.Do(ctx, req)
 		if err != nil {
 			fmt.Fprintf(a.env.Err, i18n.T(
-				"%d/%d %s で止まりました\n", "stopped at %d/%d %s\n"), i+1, len(changed), item.File)
+				"%d/%d %s で中断しました\n", "stopped at %d/%d %s\n"), i+1, len(changed), item.File)
 			return a.describeError(err, resp)
 		}
 		if item.ID == "" {
@@ -405,7 +405,7 @@ func (a *App) pushTemplates(ctx context.Context, siteID, dir string) error {
 			return err
 		}
 		fmt.Fprintf(a.env.Err, i18n.T(
-			"アーカイブマッピングを %d 件そろえました\n",
+			"アーカイブマッピングを %d 件更新しました\n",
 			"Reconciled %d archive mappings\n"), mapped)
 	}
 	if created > 0 {
@@ -415,7 +415,7 @@ func (a *App) pushTemplates(ctx context.Context, siteID, dir string) error {
 	}
 	if len(changed) > 0 {
 		fmt.Fprintf(a.env.Err, i18n.T(
-			"%d 件を戻しました（うち新規 %d 件、変わっていない %d 件は送っていません）\n",
+			"%d 件を反映しました（うち新規 %d 件。変更の無い %d 件は送信していません）\n",
 			"Sent %d templates (%d of them new; %d unchanged were not sent)\n"),
 			len(changed), created, len(m.Templates)-len(changed))
 	}
@@ -545,7 +545,7 @@ func (a *App) reportUntracked(items []apiTemplate, m *manifest) error {
 	if len(extra) > 0 {
 		sort.Strings(extra)
 		fmt.Fprintf(a.env.Err, i18n.T(
-			"MT にあって手元に無いテンプレートが %d 件あります（触れていません）: %s\n",
+			"MT にあってローカルに無いテンプレートが %d 件あります（変更していません）: %s\n",
 			"%d templates exist on MT but not here (left alone): %s\n"), len(extra), strings.Join(extra, ", "))
 	}
 	return nil
@@ -583,12 +583,12 @@ func (a *App) readManifest(dir string) (*manifest, error) {
 	buf, err := a.env.ReadFile(path.Join(dir, manifestFile))
 	if err != nil {
 		return nil, usagef(i18n.T(
-			"%s を読めません（先に mtb sites templates pull を実行してください）: %v",
+			"%s を読み込めません（先に mtb sites templates pull を実行してください）: %v",
 			"cannot read %s (run mtb sites templates pull first): %v"), manifestFile, err)
 	}
 	m := &manifest{}
 	if err := json.Unmarshal(buf, m); err != nil {
-		return nil, fmt.Errorf(i18n.T("%s が壊れています: %w", "%s is malformed: %w"), manifestFile, err)
+		return nil, fmt.Errorf(i18n.T("%s の形式が正しくありません: %w", "%s is malformed: %w"), manifestFile, err)
 	}
 	return m, nil
 }

@@ -133,7 +133,7 @@ func (a *App) verifyPublished(ctx context.Context, client *api.Client, siteID st
 	page, err := a.fetchErrorLogs(ctx, client, siteID, verifyLimit)
 	if err != nil {
 		fmt.Fprintf(a.env.Err, i18n.T(
-			"--%s: ログを読めなかったので、書き出せたかどうかは確かめられませんでした（%v）\n",
+			"--%s: ログを取得できなかったため、書き出しの成否を確認できませんでした（%v）\n",
 			"--%s: could not read the log, so whether it published is unverified (%v)\n"),
 			verifyPublishFlag, err)
 		return nil

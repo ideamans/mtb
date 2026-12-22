@@ -22,7 +22,8 @@ const (
 	// ExitError は分類できないエラーです。
 	ExitError = 1
 	// ExitAuth は未認証・認証切れ（401）、または保存した認証情報の発行元がいまの接続先と違う
-	// （送らずに止めた）です。mtb auth login をやり直す。
+	// （送らずに止めた）です。mtb auth login をやり直す。MtbConnect のリモート方式で、許可の URL を出して
+	// 接続コードを待っている（mtb auth login --code で済ませる）ときもこれ。
 	ExitAuth = 2
 	// ExitForbidden は権限不足（403）です。リトライしても直りません。
 	ExitForbidden = 3
@@ -69,6 +70,11 @@ func ExitCode(err error) int {
 	var le *licenseError
 	if errors.As(err, &le) {
 		return ExitLicense
+	}
+
+	var cp *connectPendingError
+	if errors.As(err, &cp) {
+		return ExitAuth
 	}
 
 	var ue *usageError

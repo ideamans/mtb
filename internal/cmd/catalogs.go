@@ -65,7 +65,7 @@ func (a *App) loadCatalogs() (*catalogsState, error) {
 		b, err := a.env.Store.ReadFile(catalogsFile)
 		if err == nil {
 			if err := json.Unmarshal(b, st); err != nil {
-				return nil, fmt.Errorf(i18n.T("%s を読めません: %w", "cannot read %s: %w"), a.env.Store.Location(catalogsFile), err)
+				return nil, fmt.Errorf(i18n.T("%s を読み込めません: %w", "cannot read %s: %w"), a.env.Store.Location(catalogsFile), err)
 			}
 		} else if !errors.Is(err, fs.ErrNotExist) {
 			return nil, err
@@ -126,12 +126,12 @@ func (a *App) fetchSource(ctx context.Context, src fetch.Source) (*fetch.Snapsho
 	snap, err := f.Fetch(ctx, src)
 	if errors.Is(err, fetch.ErrNotFound) {
 		return nil, fmt.Errorf(i18n.T(
-			"%s を取ってこられません（無いか、見る権限がありません。private のリポジトリなら GITHUB_TOKEN を設定するか gh auth login でサインインしてください）: %w",
+			"%s を取得できません（存在しないか、参照する権限がありません。private のリポジトリなら GITHUB_TOKEN を設定するか gh auth login でサインインしてください）: %w",
 			"cannot fetch %s (it does not exist or you cannot see it; for a private repository set GITHUB_TOKEN or sign in with gh auth login): %w"),
 			src, err)
 	}
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("%s を取ってこられません: %w", "cannot fetch %s: %w"), src, err)
+		return nil, fmt.Errorf(i18n.T("%s を取得できません: %w", "cannot fetch %s: %w"), src, err)
 	}
 	return snap, nil
 }
@@ -180,11 +180,11 @@ func (a *App) newExtensionsCatalogCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "catalog",
 		Aliases: []string{"catalogs"},
-		Short:   i18n.T("拡張のカタログ（入れられる拡張の一覧の置き場）を管理する", "Manage extension catalogs (where installable extensions are listed)"),
+		Short:   i18n.T("拡張のカタログ（導入できる拡張の一覧）を管理する", "Manage extension catalogs (where installable extensions are listed)"),
 		Long: i18n.T(
-			"カタログは Git のリポジトリの根に置いた mtb-catalog.json です。公式のカタログ ideamans\n"+
-				"（https://github.com/ideamans/mtb-extensions）は最初から登録してあり、外せません。\n"+
-				"社内用の private なカタログも足せます（取ってくるのは手元の Git の認証で。GitHub なら\n"+
+			"カタログは Git のリポジトリのルートに置いた mtb-catalog.json です。公式のカタログ ideamans\n"+
+				"（https://github.com/ideamans/mtb-extensions）は最初から登録されており、削除できません。\n"+
+				"社内用の private なカタログも追加できます（取得にはローカルの Git の認証を使用します。GitHub なら\n"+
 				"GITHUB_TOKEN・GH_TOKEN か gh CLI のサインイン、それ以外は git の SSH 鍵や認証ヘルパー）。",
 			"A catalog is mtb-catalog.json at the root of a Git repository. The official catalog\n"+
 				"ideamans (https://github.com/ideamans/mtb-extensions) is always registered and cannot be removed.\n"+
@@ -198,7 +198,7 @@ func (a *App) newExtensionsCatalogCmd() *cobra.Command {
 func (a *App) newCatalogAddCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "add <git-url|owner/repo>[@ref]",
-		Short: i18n.T("カタログを足す", "Add a catalog"),
+		Short: i18n.T("カタログを追加する", "Add a catalog"),
 		Long: i18n.T(
 			"例: mtb extensions catalog add acme/mtb-catalog\n"+
 				"    mtb extensions catalog add git@git.example.com:team/mtb-catalog.git@main\n"+
@@ -234,14 +234,14 @@ func (a *App) newCatalogAddCmd() *cobra.Command {
 				st.Catalogs = append(st.Catalogs, rec)
 			}
 			if a.g.dryRun {
-				fmt.Fprintf(a.env.Out, i18n.T("カタログ %s を足します（拡張 %d。--dry-run）\n", "would add catalog %s (%d extensions, --dry-run)\n"), rec.Name, len(rec.Catalog.Extensions))
+				fmt.Fprintf(a.env.Out, i18n.T("カタログ %s を追加します（拡張 %d。--dry-run）\n", "would add catalog %s (%d extensions, --dry-run)\n"), rec.Name, len(rec.Catalog.Extensions))
 				return nil
 			}
 			if err := a.saveCatalogs(st); err != nil {
 				return err
 			}
-			fmt.Fprintf(a.env.Out, i18n.T("カタログ %s を足しました（%s・拡張 %d）\n", "Added catalog %s (%s, %d extensions)\n"), rec.Name, src, len(rec.Catalog.Extensions))
-			fmt.Fprintln(a.env.Out, i18n.T("mtb extensions search で中身を見られます。", "See what it offers with: mtb extensions search"))
+			fmt.Fprintf(a.env.Out, i18n.T("カタログ %s を追加しました（%s・拡張 %d）\n", "Added catalog %s (%s, %d extensions)\n"), rec.Name, src, len(rec.Catalog.Extensions))
+			fmt.Fprintln(a.env.Out, i18n.T("mtb extensions search で内容を確認できます。", "See what it offers with: mtb extensions search"))
 			return nil
 		},
 	}
@@ -251,7 +251,7 @@ func (a *App) newCatalogListCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:     "list",
 		Aliases: []string{"ls"},
-		Short:   i18n.T("登録したカタログの一覧", "List the registered catalogs"),
+		Short:   i18n.T("登録済みのカタログの一覧", "List the registered catalogs"),
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			st, err := a.loadCatalogs()
@@ -282,7 +282,7 @@ func (a *App) newCatalogListCmd() *cobra.Command {
 func (a *App) newCatalogUpdateCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "update [name]",
-		Short: i18n.T("カタログを取り直す（名前を省くと全部）", "Fetch catalogs again (all of them without a name)"),
+		Short: i18n.T("カタログを再取得する（名前を省略するとすべて）", "Fetch catalogs again (all of them without a name)"),
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			st, err := a.loadCatalogs()
@@ -310,7 +310,7 @@ func (a *App) newCatalogUpdateCmd() *cobra.Command {
 				return err
 			}
 			if failed > 0 {
-				return fmt.Errorf(i18n.T("%d 個のカタログを取り直せませんでした", "could not fetch %d catalogs"), failed)
+				return fmt.Errorf(i18n.T("%d 個のカタログを再取得できませんでした", "could not fetch %d catalogs"), failed)
 			}
 			return nil
 		},
@@ -321,11 +321,11 @@ func (a *App) newCatalogRemoveCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:     "remove <name>",
 		Aliases: []string{"rm"},
-		Short:   i18n.T("カタログを外す（入れた拡張はそのまま）", "Remove a catalog (installed extensions stay)"),
+		Short:   i18n.T("カタログを削除する（導入済みの拡張はそのまま）", "Remove a catalog (installed extensions stay)"),
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if args[0] == catalog.OfficialName {
-				return &usageError{errors.New(i18n.T("公式のカタログは外せません", "the official catalog cannot be removed"))}
+				return &usageError{errors.New(i18n.T("公式のカタログは削除できません", "the official catalog cannot be removed"))}
 			}
 			st, err := a.loadCatalogs()
 			if err != nil {
@@ -347,7 +347,7 @@ func (a *App) newCatalogRemoveCmd() *cobra.Command {
 			if err := a.saveCatalogs(st); err != nil {
 				return err
 			}
-			fmt.Fprintf(a.env.Out, i18n.T("カタログ %s を外しました\n", "Removed catalog %s\n"), args[0])
+			fmt.Fprintf(a.env.Out, i18n.T("カタログ %s を削除しました\n", "Removed catalog %s\n"), args[0])
 			return nil
 		},
 	}
@@ -362,10 +362,10 @@ func (a *App) newExtensionsSearchCmd() *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "search [words]",
-		Short: i18n.T("カタログから入れられる拡張を探す", "Search the catalogs for extensions to install"),
+		Short: i18n.T("カタログから導入できる拡張を検索する", "Search the catalogs for extensions to install"),
 		Long: i18n.T(
-			"登録したカタログ（取ってきた中身）から探します。言葉を省くと全部を並べます。\n"+
-				"新しい中身を見るには先に mtb extensions catalog update を実行してください。",
+			"登録済みのカタログ（取得済みの内容）から検索します。検索語を省略するとすべてを一覧表示します。\n"+
+				"最新の内容を確認するには先に mtb extensions catalog update を実行してください。",
 			"Searches the registered catalogs (as last fetched). Without words, lists everything.\n"+
 				"Run mtb extensions catalog update first to see the latest."),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -417,11 +417,11 @@ func (a *App) newExtensionsSearchCmd() *cobra.Command {
 				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", h.Entry.Name, h.Catalog, orDash(h.Entry.Version), lic, inst, h.Entry.Describe())
 			}
 			w.Flush()
-			fmt.Fprintln(a.env.Out, "\n"+i18n.T("入れるには: mtb extensions install <名前>", "To install: mtb extensions install <name>"))
+			fmt.Fprintln(a.env.Out, "\n"+i18n.T("インストールするには: mtb extensions install <名前>", "To install: mtb extensions install <name>"))
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, i18n.T("JSON で出す", "Print as JSON"))
+	cmd.Flags().BoolVar(&asJSON, "json", false, i18n.T("JSON で出力する", "Print as JSON"))
 	return cmd
 }
 
@@ -477,7 +477,7 @@ func (a *App) resolveByName(ctx context.Context, arg string) (*resolved, error) 
 	switch len(found) {
 	case 0:
 		return nil, &usageError{fmt.Errorf(i18n.T(
-			"拡張 %s はカタログにありません（mtb extensions search で探せます。Git の URL か手元のディレクトリも渡せます）",
+			"拡張 %s はカタログにありません（mtb extensions search で検索できます。Git の URL かローカルのディレクトリも指定できます）",
 			"extension %s is not in any catalog (search with mtb extensions search; a Git URL or a local directory also works)"), arg)}
 	case 1:
 		return found[0], nil
@@ -488,7 +488,7 @@ func (a *App) resolveByName(ctx context.Context, arg string) (*resolved, error) 
 	}
 	sort.Strings(names)
 	return nil, &usageError{fmt.Errorf(i18n.T(
-		"拡張 %s は複数のカタログにあります。どれかを選んでください: %s",
+		"拡張 %s は複数のカタログにあります。いずれかを選択してください: %s",
 		"extension %s is in more than one catalog; choose one: %s"), name, strings.Join(names, ", "))}
 }
 
@@ -499,7 +499,7 @@ func requireMTB(e *extension.Extension) error {
 	}
 	if extension.CompareVersions(Version, e.Requires.MTB) < 0 {
 		return fmt.Errorf(i18n.T(
-			"拡張 %s には mtb %s 以上が要ります（今は %s）。mtb upgrade で上げてください",
+			"拡張 %s には mtb %s 以上が必要です（現在は %s）。mtb upgrade で更新してください",
 			"extension %s needs mtb %s or later (this is %s); upgrade with: mtb upgrade"), e.Name, e.Requires.MTB, Version)
 	}
 	return nil
@@ -515,7 +515,7 @@ func (a *App) installFromGit(ctx context.Context, r *resolved, force, update boo
 	// Fetcher も r.src.Commit で確かめるが、別の Fetcher でも素通りしないようここでも見る
 	if r.entry != nil && r.entry.Source.Commit != "" && snap.Commit != r.entry.Source.Commit {
 		return nil, fmt.Errorf(i18n.T(
-			"拡張 %s の中身がカタログに書かれたコミット（%s）だと確かめられません（取ってきたのは %q）。カタログを取り直すか、カタログの持ち主に知らせてください",
+			"拡張 %s の内容がカタログに記載されたコミット（%s）と一致することを確認できません（取得したのは %q）。カタログを再取得するか、カタログの管理者に連絡してください",
 			"extension %s could not be verified against the commit in the catalog (%s; fetched %q); update the catalog or tell its owner"),
 			r.entry.Name, r.entry.Source.Commit, snap.Commit)
 	}
@@ -525,7 +525,7 @@ func (a *App) installFromGit(ctx context.Context, r *resolved, force, update boo
 	}
 	if r.entry != nil && r.entry.Name != e.Name {
 		return nil, fmt.Errorf(i18n.T(
-			"カタログの %s が指す先の拡張は %s という名前です（カタログの書き損じ）",
+			"カタログの %s が指す先の拡張は %s という名前です（カタログの記述ミス）",
 			"the catalog's %s points at an extension named %s (a mistake in the catalog)"), r.entry.Name, e.Name)
 	}
 	if err := requireMTB(e); err != nil {
@@ -535,7 +535,7 @@ func (a *App) installFromGit(ctx context.Context, r *resolved, force, update boo
 		for _, existing := range a.env.Extensions {
 			if existing.Name == e.Name {
 				return nil, &usageError{fmt.Errorf(i18n.T(
-					"拡張 %s はすでにあります（%s）。新しくするなら mtb extensions update %s、入れ直すなら --force を付けてください",
+					"拡張 %s はすでにあります（%s）。更新する場合は mtb extensions update %s、再インストールする場合は --force を指定してください",
 					"extension %s is already there (%s); update it with mtb extensions update %s, or add --force to reinstall"), e.Name, existing.Dir, e.Name)}
 			}
 		}
@@ -550,14 +550,14 @@ func (a *App) installFromGit(ctx context.Context, r *resolved, force, update boo
 			where = fmt.Sprintf(i18n.T("カタログ %s（%s）", "catalog %s (%s)"), r.catalog, where)
 		}
 		ok, err := a.confirm(fmt.Sprintf(i18n.T(
-			"拡張 %s を %s に新しくします。公式のカタログのものではありません（%s）。コミット %s → %s。信頼できる変更なら進めてください。新しくしますか？",
+			"拡張 %s を %s に更新します。公式のカタログのものではありません（%s）。コミット %s → %s。信頼できる変更であれば続行してください。更新しますか？",
 			"update extension %s to %s? It is not from the official catalog (%s). Commit %s -> %s. Go ahead only if you trust the change."),
 			e.Name, e.Version, where, shortCommit(r.prevCommit), shortCommit(snap.Commit)))
 		if err != nil {
 			return nil, &usageError{err}
 		}
 		if !ok {
-			return nil, errors.New(i18n.T("取りやめました", "cancelled"))
+			return nil, errors.New(i18n.T("キャンセルしました", "cancelled"))
 		}
 	}
 	if !r.official && !update {
@@ -566,14 +566,14 @@ func (a *App) installFromGit(ctx context.Context, r *resolved, force, update boo
 			where = fmt.Sprintf(i18n.T("カタログ %s（%s）", "catalog %s (%s)"), r.catalog, where)
 		}
 		ok, err := a.confirm(fmt.Sprintf(i18n.T(
-			"拡張 %s %s は公式のカタログのものではありません（%s）。拡張は MT にコマンドを送ります。信頼できる元なら入れてください。入れますか？",
+			"拡張 %s %s は公式のカタログのものではありません（%s）。拡張は MT にコマンドを送信します。信頼できる提供元であればインストールしてください。インストールしますか？",
 			"extension %s %s is not from the official catalog (%s). Extensions send commands to MT; install it only if you trust the source. Install?"),
 			e.Name, e.Version, where))
 		if err != nil {
 			return nil, &usageError{err}
 		}
 		if !ok {
-			return nil, errors.New(i18n.T("取りやめました", "cancelled"))
+			return nil, errors.New(i18n.T("キャンセルしました", "cancelled"))
 		}
 	}
 	dest := filepath.Join(a.env.ExtensionsDir, e.Name)
@@ -590,12 +590,12 @@ func (a *App) installFromGit(ctx context.Context, r *resolved, force, update boo
 	for _, rel := range names {
 		p, err := fetch.SafeJoin(dest, rel)
 		if err != nil {
-			return nil, fmt.Errorf(i18n.T("拡張 %s は入れられません: %w", "cannot install extension %s: %w"), e.Name, err)
+			return nil, fmt.Errorf(i18n.T("拡張 %s をインストールできません: %w", "cannot install extension %s: %w"), e.Name, err)
 		}
 		paths[rel] = p
 	}
 	if a.g.dryRun {
-		fmt.Fprintf(a.env.Out, i18n.T("%s へ %d 個のファイルを書きます（%s %s。--dry-run）\n", "would write to %s: %d files (%s %s, --dry-run)\n"), dest, len(names), e.Name, e.Version)
+		fmt.Fprintf(a.env.Out, i18n.T("%s に %d 個のファイルを書き込みます（%s %s。--dry-run）\n", "would write to %s: %d files (%s %s, --dry-run)\n"), dest, len(names), e.Name, e.Version)
 		return nil, nil
 	}
 	if err := a.env.RemoveAll(dest); err != nil {
@@ -653,13 +653,13 @@ func (a *App) newExtensionsUpdateCmd() *cobra.Command {
 	var all bool
 	cmd := &cobra.Command{
 		Use:   "update [name]",
-		Short: i18n.T("入れた拡張を新しくする", "Update installed extensions"),
+		Short: i18n.T("導入済みの拡張を更新する", "Update installed extensions"),
 		Long: i18n.T(
-			"カタログから入れたものは、カタログを取り直して版が上がっていれば入れ直します。\n"+
-				"Git の URL から入れたものは、同じ元（ref）を取り直します。手元のディレクトリから入れたものは対象外です。\n"+
-				"名前か --all のどちらかを渡します。\n"+
-				"公式のカタログ以外から入れたものは、中身（コミット）が変わるなら前後のコミットを見せて確かめます\n"+
-				"（対話できない環境では --yes が要ります）。",
+			"カタログからインストールしたものは、カタログを再取得してバージョンが上がっていれば再インストールします。\n"+
+				"Git の URL からインストールしたものは、同じ ref から再取得します。ローカルのディレクトリからインストールしたものは対象外です。\n"+
+				"名前か --all のどちらかを指定します。\n"+
+				"公式のカタログ以外からインストールしたものは、内容（コミット）が変わる場合は前後のコミットを表示して確認を求めます\n"+
+				"（対話できない環境では --yes が必要です）。",
 			"Extensions installed from a catalog are reinstalled when the refreshed catalog lists a newer version.\n"+
 				"Those installed from a Git URL are fetched again from the same source (ref). Those copied from a\n"+
 				"local directory are skipped. Give a name or --all.\n"+
@@ -668,7 +668,7 @@ func (a *App) newExtensionsUpdateCmd() *cobra.Command {
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if (len(args) == 0) == !all {
-				return &usageError{errors.New(i18n.T("名前か --all のどちらかを渡してください", "give an extension name or --all"))}
+				return &usageError{errors.New(i18n.T("名前か --all のどちらかを指定してください", "give an extension name or --all"))}
 			}
 			targets := a.env.Extensions
 			if len(args) == 1 {
@@ -689,7 +689,7 @@ func (a *App) newExtensionsUpdateCmd() *cobra.Command {
 				if rec == nil {
 					if len(args) == 1 {
 						return &usageError{fmt.Errorf(i18n.T(
-							"拡張 %s は入れた元が分かりません（手元のディレクトリから入れたもの）。mtb extensions install %s --force で入れ直してください",
+							"拡張 %s はインストール元が不明です（ローカルのディレクトリからインストールしたもの）。mtb extensions install %s --force で再インストールしてください",
 							"extension %s has no record of where it came from (copied from a local directory); reinstall it with mtb extensions install %s --force"), e.Name, e.Name)}
 					}
 					continue
@@ -698,7 +698,7 @@ func (a *App) newExtensionsUpdateCmd() *cobra.Command {
 				if rec.Catalog != "" {
 					crec := st.find(rec.Catalog)
 					if crec == nil {
-						fmt.Fprintf(a.env.Err, i18n.T("%s: カタログ %s が外されています。Git の元から取り直します\n", "%s: catalog %s was removed; fetching from the Git source\n"), e.Name, rec.Catalog)
+						fmt.Fprintf(a.env.Err, i18n.T("%s: カタログ %s が削除されています。Git のインストール元から再取得します\n", "%s: catalog %s was removed; fetching from the Git source\n"), e.Name, rec.Catalog)
 					} else {
 						if !refreshed[crec.Name] {
 							if err := a.refreshCatalog(cmd.Context(), crec); err != nil {
@@ -710,7 +710,7 @@ func (a *App) newExtensionsUpdateCmd() *cobra.Command {
 						}
 						entry := crec.Catalog.Find(e.Name)
 						if entry == nil {
-							fmt.Fprintf(a.env.Out, i18n.T("%s: カタログ %s から消えています（そのままにします）\n", "%s: no longer in catalog %s (left as is)\n"), e.Name, crec.Name)
+							fmt.Fprintf(a.env.Out, i18n.T("%s: カタログ %s から削除されています（そのままにします）\n", "%s: no longer in catalog %s (left as is)\n"), e.Name, crec.Name)
 							continue
 						}
 						if entry.Version != "" && extension.CompareVersions(entry.Version, e.Version) <= 0 {
@@ -733,7 +733,7 @@ func (a *App) newExtensionsUpdateCmd() *cobra.Command {
 					continue
 				}
 				if got.Version == old {
-					fmt.Fprintf(a.env.Out, i18n.T("%s: 取り直しました（%s）\n", "%s: fetched again (%s)\n"), e.Name, got.Version)
+					fmt.Fprintf(a.env.Out, i18n.T("%s: 再取得しました（%s）\n", "%s: fetched again (%s)\n"), e.Name, got.Version)
 				} else {
 					fmt.Fprintf(a.env.Out, i18n.T("%s: %s → %s\n", "%s: %s -> %s\n"), e.Name, old, got.Version)
 				}
@@ -744,11 +744,11 @@ func (a *App) newExtensionsUpdateCmd() *cobra.Command {
 				}
 			}
 			if failed > 0 {
-				return fmt.Errorf(i18n.T("%d 個の拡張を新しくできませんでした", "could not update %d extensions"), failed)
+				return fmt.Errorf(i18n.T("%d 個の拡張を更新できませんでした", "could not update %d extensions"), failed)
 			}
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&all, "all", false, i18n.T("入れた拡張を全部", "every installed extension"))
+	cmd.Flags().BoolVar(&all, "all", false, i18n.T("導入済みの拡張をすべて", "every installed extension"))
 	return cmd
 }

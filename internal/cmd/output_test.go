@@ -219,7 +219,7 @@ func TestClientSideFieldsWarnsOnNoMatch(t *testing.T) {
 		t.Errorf("stdout = %q", out)
 	}
 	warn := h.errOut.String()
-	for _, want := range []string{"id,permissions", "使える属性", "status"} {
+	for _, want := range []string{"id,permissions", "使用できる属性", "status"} {
 		if !strings.Contains(warn, want) {
 			t.Errorf("警告に %q がありません: %q", want, warn)
 		}

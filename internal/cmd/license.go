@@ -314,12 +314,12 @@ func (a *App) checkLicense(e *extension.Extension) error {
 	if !renews && until.Sub(a.now()) < licenseWarnDays*24*time.Hour {
 		if ent.Trial() {
 			fmt.Fprintf(a.env.Err, i18n.T(
-				"注意: %s の試用は %s に終わります。続けるなら mtb license activate で購入してください。\n",
+				"注意: %s の試用期間は %s に終了します。継続する場合は mtb license activate で購入してください。\n",
 				"Note: your %s trial ends at %s. To keep using it, buy it with: mtb license activate\n"),
 				product, fmtDate(until))
 		} else {
 			fmt.Fprintf(a.env.Err, i18n.T(
-				"注意: %s のトークン（%s）は %s に切れます。id.mtbcli.com で発行し直してください。\n",
+				"注意: %s のトークン（%s）は %s に有効期限が切れます。id.mtbcli.com で再発行してください。\n",
 				"Note: the %s token (%s) expires at %s. Issue a new one at id.mtbcli.com.\n"),
 				product, src, fmtDate(until))
 		}
@@ -341,21 +341,21 @@ func (a *App) licenseMessage(product string, c *license.Claims, err error) strin
 	switch {
 	case errors.Is(err, license.ErrMissing):
 		return fmt.Sprintf(i18n.T(
-			"このコマンドは %s のライセンスが要ります。mtb license activate で有効にしてください（ブラウザで id.mtbcli.com にサインインします。試用もできます）。",
+			"このコマンドには %s のライセンスが必要です。mtb license activate で有効にしてください（ブラウザで id.mtbcli.com にサインインします。試用もできます）。",
 			"This command needs a %s license. Activate it with: mtb license activate (signs in at id.mtbcli.com in your browser; a trial is available)."),
 			product)
 	case errors.Is(err, errDeviceRevoked):
 		return i18n.T(
-			"この端末の登録は id.mtbcli.com で外されています。使うには mtb license activate で有効にし直してください。",
+			"この端末の登録は id.mtbcli.com で解除されています。使用するには mtb license activate で再度有効にしてください。",
 			"This device was removed at id.mtbcli.com. To use it again: mtb license activate")
 	case errors.As(err, &off):
 		return fmt.Sprintf(i18n.T(
-			"ライセンスのトークンは %s に切れ、延長できませんでした（id.mtbcli.com につながりません: %v）。ネットにつないでもう一度実行してください。",
+			"ライセンスのトークンは %s に有効期限が切れ、延長できませんでした（id.mtbcli.com に接続できません: %v）。ネットワークに接続してもう一度実行してください。",
 			"The license token expired at %s and could not be renewed (cannot reach id.mtbcli.com: %v). Connect to the network and run it again."),
 			fmtDate(c.ExpiresAt()), off.err)
 	case errors.Is(err, license.ErrExpired):
 		return fmt.Sprintf(i18n.T(
-			"ライセンスのトークンは %s に切れました。CI 用のトークン（MTB_LICENSE）なら id.mtbcli.com で発行し直し、この端末なら mtb license activate で有効にし直してください。",
+			"ライセンスのトークンは %s に有効期限が切れました。CI 用のトークン（MTB_LICENSE）の場合は id.mtbcli.com で再発行し、この端末の場合は mtb license activate で再度有効にしてください。",
 			"The license token expired at %s. For a CI token (MTB_LICENSE), issue a new one at id.mtbcli.com; on this device, run: mtb license activate"),
 			fmtDate(c.ExpiresAt()))
 	case errors.Is(err, license.ErrNotEntitled):
@@ -365,7 +365,7 @@ func (a *App) licenseMessage(product string, c *license.Claims, err error) strin
 			c.Email, c.Type, product)
 	case errors.Is(err, license.ErrEntExpired):
 		return fmt.Sprintf(i18n.T(
-			"%s の試用は %s に終わりました。続けるには mtb license activate で購入してください。",
+			"%s の試用期間は %s に終了しました。継続するには mtb license activate で購入してください。",
 			"Your %s trial ended at %s. To keep using it, buy it with: mtb license activate"),
 			product, fmtDate(c.EntExpiresAt(c.Ent(product))))
 	case errors.Is(err, license.ErrDevice), errors.Is(err, license.ErrMachine):
@@ -378,24 +378,24 @@ func (a *App) licenseMessage(product string, c *license.Claims, err error) strin
 		switch license.KeyStateOf(c.Kid) {
 		case license.KeyTest:
 			return i18n.T(
-				"このトークンはサンドボックス（テスト）の鍵で署名されていて、リリース版の mtb では使えません。本番の id.mtbcli.com で mtb license activate を実行してください。",
+				"このトークンはサンドボックス（テスト）の鍵で署名されていて、リリース版の mtb では使用できません。本番の id.mtbcli.com で mtb license activate を実行してください。",
 				"This token is signed with the sandbox (test) key, which release builds of mtb do not accept. Run mtb license activate against the production id.mtbcli.com.")
 		case license.KeyRevoked:
 			return fmt.Sprintf(i18n.T(
-				"このトークンの鍵（%s）は失効しました。mtb license activate で有効にし直してください。",
+				"このトークンの鍵（%s）は失効しました。mtb license activate で再度有効にしてください。",
 				"The key of this token (%s) has been revoked. Activate again with: mtb license activate"), c.Kid)
 		default:
 			return fmt.Sprintf(i18n.T(
-				"このトークンは、この mtb（%s）がまだ知らない鍵（%s）で署名されています。mtb upgrade で mtb を更新してください（有効にし直す必要はありません）。",
+				"このトークンは、この mtb（%s）が認識できない新しい鍵（%s）で署名されています。mtb upgrade で mtb を更新してください（再度有効にする必要はありません）。",
 				"This mtb (%s) does not know the key this token is signed with (%s) yet. Update mtb with: mtb upgrade (no need to activate again)."), Version, c.Kid)
 		}
 	case errors.Is(err, license.ErrSignature):
 		return i18n.T(
-			"ライセンスのトークンの署名が合いません（壊れているか、書き換えられています）。mtb license activate で有効にし直してください。",
+			"ライセンスのトークンの署名が一致しません（破損しているか、改ざんされています）。mtb license activate で再度有効にしてください。",
 			"The license token's signature does not match (it is damaged or was altered). Activate again with: mtb license activate")
 	default:
 		return fmt.Sprintf(i18n.T(
-			"ライセンスのトークンを確かめられません（形か署名が違います: %v）。mtb license activate で有効にし直してください。",
+			"ライセンスのトークンを検証できません（形式か署名が正しくありません: %v）。mtb license activate で再度有効にしてください。",
 			"Cannot verify the license token (wrong format or signature: %v). Activate again with: mtb license activate"),
 			err)
 	}
@@ -425,26 +425,26 @@ func (a *App) upgradeMessage(err error) string {
 	}
 	if min == "" {
 		return fmt.Sprintf(i18n.T(
-			"id.mtbcli.com のライセンスの鍵が新しくなり、この mtb（%s）では確かめられません。mtb upgrade で mtb を更新してから、もう一度実行してください（有効にし直す必要はありません）。",
+			"id.mtbcli.com のライセンスの鍵が新しくなり、この mtb（%s）では検証できません。mtb upgrade で mtb を更新してから、もう一度実行してください（再度有効にする必要はありません）。",
 			"id.mtbcli.com now signs licenses with a newer key that this mtb (%s) cannot verify. Update mtb with mtb upgrade and run it again (no need to activate again)."), Version)
 	}
 	return fmt.Sprintf(i18n.T(
-		"id.mtbcli.com のライセンスの鍵が新しくなり、この mtb（%s）では確かめられません。mtb upgrade で %s 以降に更新してから、もう一度実行してください（有効にし直す必要はありません）。",
+		"id.mtbcli.com のライセンスの鍵が新しくなり、この mtb（%s）では検証できません。mtb upgrade で %s 以降に更新してから、もう一度実行してください（再度有効にする必要はありません）。",
 		"id.mtbcli.com now signs licenses with a newer key that this mtb (%s) cannot verify. Update mtb to %s or later with mtb upgrade and run it again (no need to activate again)."), Version, min)
 }
 
 func (a *App) newLicenseCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "license",
-		Short: i18n.T("有料の拡張（mtb-pro など）のライセンスを有効にする・確かめる", "Activate or check the license for paid extensions (mtb-pro and others)"),
+		Short: i18n.T("有料の拡張（mtb-pro など）のライセンスを有効化・確認する", "Activate or check the license for paid extensions (mtb-pro and others)"),
 		Long: i18n.T(
 			"mtb-pro のような有料の拡張は、mtb license activate で id.mtbcli.com にサインインし、\n"+
-				"この端末を有効にすると使えます。ライセンスはメールアドレスごとで、端末と MT の数は問いません。\n"+
-				"トークンは手元で確かめるので、コマンドのたびにネットにはつながりません。期限は7日で、\n"+
-				"残りが4日を切ると（切れていても）自動で延長します。\n\n"+
-				"環境変数 MTB_LICENSE にトークン（id.mtbcli.com で発行する CI 用のもの）を入れると、\n"+
+				"この端末を有効にすると使用できます。ライセンスはメールアドレス単位で、端末と MT の数は問いません。\n"+
+				"トークンはローカルで検証するため、コマンドを実行するたびにネットワークに接続することはありません。有効期限は7日で、\n"+
+				"残りが4日を切ると（期限切れでも）自動で延長します。\n\n"+
+				"環境変数 MTB_LICENSE にトークン（id.mtbcli.com で発行する CI 用のもの）を設定すると、\n"+
 				"設定ファイルより優先します（延長はしません）。\n"+
-				"ライセンスが無い・切れたときの終了コードは 9 です。mtb 本体の機能には関係しません。",
+				"ライセンスが無い・有効期限が切れた場合の終了コードは 9 です。mtb 本体の機能には影響しません。",
 			"Paid extensions such as mtb-pro work once you sign in at id.mtbcli.com with\n"+
 				"mtb license activate and activate this device. A license belongs to an email address;\n"+
 				"any number of devices and MTs. The token is verified locally, so commands do not go\n"+
@@ -507,10 +507,10 @@ func (a *App) newLicenseActivateCmd() *cobra.Command {
 		Short: i18n.T("この端末でライセンスを有効にする（ブラウザでサインイン）", "Activate the license on this device (sign in in the browser)"),
 		Long: i18n.T(
 			"ブラウザで id.mtbcli.com を開き、サインインしたアドレスのライセンスでこの端末を有効にします。\n"+
-				"まだ持っていなければ、その画面で試用を始めるか購入できます。組織が払っているなら何もせずに有効になります。\n\n"+
-				"ブラウザが開けない端末（SSH の先・コンテナ）では --no-browser を付けます（SSH_CONNECTION があれば自動）。\n"+
-				"表示した URL を手元のブラウザで開き、画面に出たトークンを貼り付けます。\n\n"+
-				"製品は入っている拡張が求めるもの（無ければ mtb-pro）です。--product で選べます。",
+				"ライセンスが無ければ、その画面で試用を開始するか購入できます。組織で購入済みの場合はそのまま有効になります。\n\n"+
+				"ブラウザを開けない端末（SSH 接続先・コンテナ）では --no-browser を指定します（SSH_CONNECTION があれば自動）。\n"+
+				"表示された URL を手元のブラウザで開き、画面に表示されたトークンを貼り付けます。\n\n"+
+				"製品は導入済みの拡張が必要とするもの（無ければ mtb-pro）です。--product で選択できます。",
 			"Opens id.mtbcli.com in the browser and activates this device with the license of the\n"+
 				"address you sign in with. If you have none yet, start a trial or buy one on that page.\n"+
 				"If your organization pays, it just activates.\n\n"+
@@ -565,10 +565,10 @@ func (a *App) newLicenseActivateCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&noBrowser, "no-browser", false, i18n.T(
-		"ブラウザを開かず、URL を表示してトークンを貼り付ける（SSH の先など）",
+		"ブラウザを開かず、URL を表示してトークンを貼り付ける（SSH 接続先など）",
 		"do not open a browser; print the URL and paste the token (over SSH and the like)"))
 	cmd.Flags().StringSliceVar(&products, "product", nil, i18n.T(
-		"有効にする製品（既定は入っている拡張が求めるもの）",
+		"有効にする製品（既定は導入済みの拡張が必要とするもの）",
 		"products to activate (default: those the installed extensions need)"))
 	return cmd
 }
@@ -600,7 +600,7 @@ func (a *App) activateLoopback(ctx context.Context, q url.Values) (string, error
 	q.Set("state", state)
 	q.Set("code_challenge", license.CodeChallenge(verifier))
 	u := a.idURL() + "/cli/activate?" + q.Encode()
-	fmt.Fprintln(a.env.Err, i18n.T("ブラウザで id.mtbcli.com を開きます。開かなければ、次の URL を開いてください:", "Opening id.mtbcli.com in your browser. If it does not open, visit:"))
+	fmt.Fprintln(a.env.Err, i18n.T("ブラウザで id.mtbcli.com を開きます。開かない場合は、次の URL を開いてください:", "Opening id.mtbcli.com in your browser. If it does not open, visit:"))
 	fmt.Fprintln(a.env.Err, "  "+u)
 	if err := a.env.License.OpenBrowser(u); err != nil {
 		fmt.Fprintln(a.env.Err, i18n.T("（ブラウザを開けませんでした。--no-browser も使えます）", "(could not open a browser; --no-browser also works)"))
@@ -616,21 +616,21 @@ func (a *App) activateLoopback(ctx context.Context, q url.Values) (string, error
 	for {
 		got, err = cb.Wait(wctx)
 		if err != nil {
-			return "", fmt.Errorf(i18n.T("ブラウザからの戻りを待てませんでした: %w", "did not hear back from the browser: %w"), err)
+			return "", fmt.Errorf(i18n.T("ブラウザからの応答を受け取れませんでした: %w", "did not hear back from the browser: %w"), err)
 		}
 		if got.Get("state") == state {
 			break
 		}
-		fmt.Fprintln(a.env.Err, i18n.T("（state の合わない戻りを無視しました。ブラウザでの操作を続けてください）", "(ignored a reply whose state does not match; continue in the browser)"))
+		fmt.Fprintln(a.env.Err, i18n.T("（state が一致しない応答を無視しました。ブラウザでの操作を続けてください）", "(ignored a reply whose state does not match; continue in the browser)"))
 	}
 	if got.Get("error") == "upgrade_required" {
 		return "", &errUpgradeRequired{got.Get("min_version")}
 	}
 	if e := got.Get("error"); e != "" {
-		return "", fmt.Errorf(i18n.T("有効化を取りやめました（%s）", "activation was cancelled (%s)"), e)
+		return "", fmt.Errorf(i18n.T("有効化をキャンセルしました（%s）", "activation was cancelled (%s)"), e)
 	}
 	if got.Get("code") == "" {
-		return "", errors.New(i18n.T("ブラウザからの戻りに code がありません。もう一度実行してください", "the browser's reply has no code; run it again"))
+		return "", errors.New(i18n.T("ブラウザからの応答に code がありません。もう一度実行してください", "the browser's reply has no code; run it again"))
 	}
 	var out struct {
 		Token string `json:"token"`
@@ -644,7 +644,7 @@ func (a *App) activateLoopback(ctx context.Context, q url.Values) (string, error
 func (a *App) activatePaste(q url.Values) (string, error) {
 	if a.env.Prompt == nil || !a.env.Prompt.Interactive() {
 		return "", &usageError{errors.New(i18n.T(
-			"対話できないので貼り付けを受け取れません。id.mtbcli.com で CI 用のトークンを発行し、MTB_LICENSE に入れてください",
+			"対話できない環境のため、トークンを入力できません。id.mtbcli.com で CI 用のトークンを発行し、MTB_LICENSE に設定してください",
 			"cannot take a pasted token without a terminal; issue a CI token at id.mtbcli.com and put it in MTB_LICENSE"))}
 	}
 	code := confirmCode()
@@ -653,7 +653,7 @@ func (a *App) activatePaste(q url.Values) (string, error) {
 	u := a.idURL() + "/cli/activate?" + q.Encode()
 	fmt.Fprintln(a.env.Err, i18n.T("手元のブラウザで次の URL を開いてください:", "Open this URL in a browser:"))
 	fmt.Fprintln(a.env.Err, "  "+u)
-	fmt.Fprintf(a.env.Err, i18n.T("画面に確認コード %s が出ていることを確かめてから、表示されたトークンを貼り付けてください。\n", "Check that the page shows the code %s, then paste the token it displays.\n"), code)
+	fmt.Fprintf(a.env.Err, i18n.T("画面に確認コード %s が表示されていることを確認してから、表示されたトークンを貼り付けてください。\n", "Check that the page shows the code %s, then paste the token it displays.\n"), code)
 	tok, err := a.env.Prompt.Line(i18n.T("トークン", "Token"), "")
 	if err != nil {
 		return "", err
@@ -708,10 +708,10 @@ func (a *App) newLicenseStatusCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:     "status",
 		Aliases: []string{"show"},
-		Short:   i18n.T("ライセンスの状態（アドレス・製品・期限）を見る", "Show the license (address, products, expiry)"),
+		Short:   i18n.T("ライセンスの状態（アドレス・製品・期限）を表示する", "Show the license (address, products, expiry)"),
 		Long: i18n.T(
-			"手元のトークンを確かめて表示します。延長の時期なら延長してから表示します。\n"+
-				"トークンが無い・使えないときの終了コードは 9 です。",
+			"ローカルのトークンを検証して表示します。延長の時期であれば延長してから表示します。\n"+
+				"トークンが無い・使用できない場合の終了コードは 9 です。",
 			"Verifies and shows the local token, renewing it first when it is due.\n"+
 				"Exits with code 9 when there is no usable token."),
 		Args: cobra.NoArgs,
@@ -754,7 +754,7 @@ func (a *App) newLicenseStatusCmd() *cobra.Command {
 						fmt.Fprintf(a.env.Out, i18n.T("トークンの期限: %s（延長しない）\n", "Token expires: %s (not renewed)\n"), exp)
 					}
 				}
-				fmt.Fprintf(a.env.Out, i18n.T("置き場: %s\n", "Source: %s\n"), st.Source)
+				fmt.Fprintf(a.env.Out, i18n.T("保存場所: %s\n", "Source: %s\n"), st.Source)
 				if st.Valid {
 					fmt.Fprintln(a.env.Out, i18n.T("製品:", "Products:"))
 					if len(st.Products) == 0 {
@@ -768,7 +768,7 @@ func (a *App) newLicenseStatusCmd() *cobra.Command {
 						}
 					}
 				} else {
-					fmt.Fprintf(a.env.Out, i18n.T("状態: 使えません — %s\n", "Status: not usable — %s\n"), st.Problem)
+					fmt.Fprintf(a.env.Out, i18n.T("状態: 使用できません — %s\n", "Status: not usable — %s\n"), st.Problem)
 				}
 			}
 			if !st.Set {
@@ -782,7 +782,7 @@ func (a *App) newLicenseStatusCmd() *cobra.Command {
 			return nil
 		},
 	}
-	c.Flags().BoolVar(&asJSON, "json", false, i18n.T("JSON で出す", "Print as JSON"))
+	c.Flags().BoolVar(&asJSON, "json", false, i18n.T("JSON で出力する", "Print as JSON"))
 	return c
 }
 
@@ -795,11 +795,11 @@ func (a *App) newLicenseDeactivateCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:     "deactivate",
 		Aliases: []string{"clear"},
-		Short:   i18n.T("この端末のトークンを消す", "Remove the token from this device"),
+		Short:   i18n.T("この端末のトークンを削除する", "Remove the token from this device"),
 		Long: i18n.T(
-			"設定ディレクトリの license を消します。id.mtbcli.com の端末の登録は残るので、\n"+
-				"外すならライセンスの画面（https://id.mtbcli.com/licenses）で外してください。\n"+
-				"もう一度使うときは mtb license activate です。",
+			"設定ディレクトリの license を削除します。id.mtbcli.com の端末の登録は残るため、\n"+
+				"解除する場合はライセンスの画面（https://id.mtbcli.com/licenses）で解除してください。\n"+
+				"再度使用するときは mtb license activate を実行します。",
 			"Deletes license in the config directory. The device stays registered at id.mtbcli.com;\n"+
 				"remove it on the licenses page (https://id.mtbcli.com/licenses).\n"+
 				"To use it again: mtb license activate"),
@@ -815,9 +815,9 @@ func (a *App) newLicenseDeactivateCmd() *cobra.Command {
 			if err := a.env.Store.WriteFile(licenseFile, nil, 0o600); err != nil {
 				return err
 			}
-			fmt.Fprintln(a.env.Out, i18n.T("この端末のトークンを消しました。", "Removed the token from this device."))
+			fmt.Fprintln(a.env.Out, i18n.T("この端末のトークンを削除しました。", "Removed the token from this device."))
 			if v := strings.TrimSpace(a.env.getenv(licenseEnv)); v != "" {
-				fmt.Fprintf(a.env.Err, i18n.T("注意: 環境変数 %s が設定されているので、まだそちらが使われます。\n", "Note: %s is set and is still used.\n"), licenseEnv)
+				fmt.Fprintf(a.env.Err, i18n.T("注意: 環境変数 %s が設定されているため、引き続きそちらが使用されます。\n", "Note: %s is set and is still used.\n"), licenseEnv)
 			}
 			return nil
 		},
@@ -827,12 +827,12 @@ func (a *App) newLicenseDeactivateCmd() *cobra.Command {
 func (a *App) newLicenseSetCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "set <token|->",
-		Short: i18n.T("トークンを直に置く（- なら標準入力から。CI 用のトークンなど）", "Store a token directly (- reads stdin; for CI tokens and the like)"),
+		Short: i18n.T("トークンを直接保存する（- なら標準入力から。CI 用のトークンなど）", "Store a token directly (- reads stdin; for CI tokens and the like)"),
 		Long: i18n.T(
-			"id.mtbcli.com で発行した CI 用のトークンを、環境変数ではなく設定ファイルに置きたいときに使います。\n"+
-				"ふだんは mtb license activate を使ってください。\n\n"+
-				"トークンは - で標準入力から渡してください（例: mtb license set - < token.txt）。\n"+
-				"引数に直に書くとシェルの履歴やプロセスの一覧に残ります（mtb の動作ログでは伏せます）。",
+			"id.mtbcli.com で発行した CI 用のトークンを、環境変数ではなく設定ファイルに保存したいときに使います。\n"+
+				"通常は mtb license activate を使用してください。\n\n"+
+				"トークンは - を指定して標準入力から渡してください（例: mtb license set - < token.txt）。\n"+
+				"引数に直接指定するとシェルの履歴やプロセス一覧に残ります（mtb の動作ログではマスクします）。",
 			"For storing a CI token issued at id.mtbcli.com in the config file instead of an environment variable.\n"+
 				"Normally use mtb license activate.\n\n"+
 				"Pass the token on stdin with - (e.g. mtb license set - < token.txt). On the command line it stays\n"+
@@ -851,11 +851,11 @@ func (a *App) newLicenseSetCmd() *cobra.Command {
 			if err != nil {
 				return &licenseError{a.licenseMessage("", nil, err)}
 			}
-			fmt.Fprintf(a.env.Out, i18n.T("トークンを置きました（%s・%s まで）。\n", "Stored the token (%s, valid until %s).\n"), c.Email, fmtDate(c.ExpiresAt()))
+			fmt.Fprintf(a.env.Out, i18n.T("トークンを保存しました（%s・%s まで有効）。\n", "Stored the token (%s, valid until %s).\n"), c.Email, fmtDate(c.ExpiresAt()))
 			a.writeEnts(c, nil)
 			if v := strings.TrimSpace(a.env.getenv(licenseEnv)); v != "" {
 				fmt.Fprintf(a.env.Err, i18n.T(
-					"注意: 環境変数 %s が設定されているので、そちらが使われます。\n",
+					"注意: 環境変数 %s が設定されているため、そちらが使用されます。\n",
 					"Note: %s is set and takes precedence over the stored token.\n"), licenseEnv)
 			}
 			return nil

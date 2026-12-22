@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"github.com/ideamans/mtb/internal/api"
-	"github.com/ideamans/mtb/internal/prompt"
 	"io"
+	"net/url"
 	"sort"
 	"strings"
 	"text/tabwriter"
@@ -33,7 +33,7 @@ func (a *App) newProfileCmd() *cobra.Command {
 		Long: i18n.T(
 			"MT の接続先を名前で切り替えます。\n\n"+
 				"設定は config.json、認証情報は credentials.json に分けて保存されます。\n"+
-				"前者は接続先の住所録、後者は 0600 の秘密です。",
+				"前者は接続先の一覧、後者はパーミッション 0600 の秘密情報です。",
 			"Switch between MT servers by name.\n\n"+
 				"Settings live in config.json and credentials in credentials.json.\n"+
 				"The former is an address book; the latter is a 0600 secret."),
@@ -112,40 +112,52 @@ func (a *App) newProfileAddCmd() *cobra.Command {
 		Use:   i18n.T("add <名前>", "add <name>"),
 		Short: i18n.T("プロファイルを追加する", "Add a profile"),
 		Long: i18n.T(
-			"接続先を登録します。--base-url は mt-data-api.cgi までの URL です。\n"+
-				"末尾に /v7 などの版が付いていたら、取り除いてその版を使います。\n"+
-				"Data API の版はプロファイルに紐づきます。--api-version を省くと、サーバに\n"+
-				"v7 から v1 へ順に問い合わせ（GET /vN/endpoints。サインイン不要）、通った\n"+
-				"いちばん新しい版を既定にします。対話できればその版を選んだ一覧が出ます。\n"+
-				"調べられなければ v7 で登録します（MT 6.2 は v3。版が足りない操作は、\n"+
-				"送る前に mtb が止めます）。コマンドごとに版を変える手段はありません。\n\n"+
-				"名前は省けます。省くと、いまあるプロファイルを一覧してから\n"+
-				"名前と URL を聞きます（対話できない場面ではエラーになります）。\n\n"+
-				"URL は先に管理画面（mt.cgi）を聞き、そこから推測した Data API の URL を\n"+
-				"既定値にして次に聞きます。管理画面の URL は mtb admin-url が、操作した\n"+
-				"オブジェクトの管理画面を案内するのに使います（接続には使いません）。\n"+
-				"--admin-url だけを渡すと、Data API の URL は推測したものを使います。\n\n"+
-				"登録できたら、そのままサインインするか聞きます。\n\n"+
-				"--base-url / --client-id / --insecure は共通フラグを使います。\n\n"+
-				"例: mtb profile add prod --base-url https://example.com/cgi-bin/mt/mt-data-api.cgi",
-			"Register a server. --base-url is the URL up to mt-data-api.cgi.\n"+
-				"A trailing version such as /v7 is stripped and that version is used.\n"+
-				"The Data API version belongs to the profile. Without --api-version, the server is\n"+
-				"asked from v7 down to v1 (GET /vN/endpoints, no sign-in needed) and the newest\n"+
-				"version that answers becomes the default; on a terminal you pick from a list with\n"+
-				"it preselected. If it cannot be checked, v7 is used (MT 6.2 speaks v3; mtb stops\n"+
-				"operations the version lacks before sending them). There is no way to change it\n"+
-				"per command.\n\n"+
-				"The name is optional. Leave it off and the existing profiles are listed,\n"+
-				"then you are asked for the name and the URL (where there is no terminal\n"+
-				"to prompt on, this is an error instead).\n\n"+
-				"You are asked for the admin screen URL (mt.cgi) first, and the Data API URL\n"+
-				"guessed from it is offered as the default next. mtb admin-url uses the admin\n"+
-				"screen URL to point at the objects you worked on (it is not used to connect).\n"+
-				"With only --admin-url, the guessed Data API URL is used.\n\n"+
-				"Once it is registered you are asked whether to sign in straight away.\n\n"+
+			"接続先を登録します。\n\n"+
+				"対話可能な端末で --base-url を省略すると、管理画面の URL から順に案内します。\n"+
+				"  1. 管理画面の URL（ブラウザのアドレスバーからそのまま貼り付けられます）\n"+
+				"  2. MT に mtb Connect プラグイン（無料・MT 9 以上）が導入されていれば、管理画面で\n"+
+				"     許可してサインインするか確認します。許可すると、Webサービスパスワードなしで\n"+
+				"     サインインが完了し、Data API の URL もプラグインから取得します\n"+
+				"     （プラグインに設定が無ければ管理画面の URL から推測します）\n"+
+				"  3. mtb Connect が無い場合は、管理画面の URL から推測した Data API の URL を確認します\n"+
+				"  4. Data API のバージョンを確認し、このサーバの最新のバージョンを使用します。\n"+
+				"     接続できなければ、正しい URL の入力を求めます\n"+
+				"  5. mtb Connect を使わなかった場合は、ユーザー名と Webサービスパスワードでサインインします\n\n"+
+				"名前を省略すると、既存のプロファイルを一覧表示してから名前の入力を求めます。\n\n"+
+				"フラグで指定する場合、--base-url は mt-data-api.cgi までの URL です。末尾に /v7 などの\n"+
+				"バージョンが付いていれば、それを除いてそのバージョンを使用します。--api-version を省略すると、\n"+
+				"サーバに v7 から v1 へ順に問い合わせ（GET /vN/endpoints。サインイン不要）、\n"+
+				"対応している最新のバージョンを使用します。確認できなければ v7 で登録します\n"+
+				"（MT 6.2 は v3。そのバージョンで使えない操作は、送信前に mtb が中止します）。\n"+
+				"Data API のバージョンはプロファイルごとに決まり、コマンドごとに変える手段はありません。\n"+
+				"対話できない環境で --admin-url だけを指定すると、Data API の URL は推測した値を使用します。\n"+
+				"管理画面の URL は、mtb admin-url が操作したオブジェクトの管理画面を案内する際にも使用します。\n\n"+
+				"--base-url / --client-id / --insecure は共通フラグです。\n\n"+
+				"例: mtb profile add prod\n"+
+				"    mtb profile add prod --base-url https://example.com/cgi-bin/mt/mt-data-api.cgi",
+			"Register a server.\n\n"+
+				"On a terminal without --base-url, you are guided from the admin screen URL:\n"+
+				"  1. The admin screen URL (paste it from the browser's address bar)\n"+
+				"  2. If the mtb Connect plugin (free, MT 9 or later) is installed, you are asked whether\n"+
+				"     to sign in by approving in the admin screen. Approve and you are signed in without\n"+
+				"     a Web Services Password, and the Data API URL comes from the plugin (guessed from\n"+
+				"     the admin screen URL if the plugin has none set)\n"+
+				"  3. Without mtb Connect, you confirm the Data API URL guessed from the admin screen URL\n"+
+				"  4. The Data API version is checked and the newest the server supports is used;\n"+
+				"     if it cannot connect, you are asked for the right URL\n"+
+				"  6. Without mtb Connect, you sign in with your username and Web Services Password\n\n"+
+				"Leave the name off and the existing profiles are listed before you are asked for one.\n\n"+
+				"With flags, --base-url is the URL up to mt-data-api.cgi. A trailing version such as /v7\n"+
+				"is stripped and that version is used. Without --api-version the server is asked from v7\n"+
+				"down to v1 (GET /vN/endpoints, no sign-in needed) and the newest version it supports is\n"+
+				"used; if it cannot be checked, v7 is registered (MT 6.2 speaks v3; mtb stops operations\n"+
+				"the version lacks before sending them). The Data API version belongs to the profile and\n"+
+				"cannot be changed per command. With only --admin-url where there is no terminal, the\n"+
+				"guessed Data API URL is used. mtb admin-url also uses the admin screen URL to point at\n"+
+				"the objects you worked on.\n\n"+
 				"--base-url / --client-id / --insecure are the global flags.\n\n"+
-				"Example: mtb profile add prod --base-url https://example.com/cgi-bin/mt/mt-data-api.cgi"),
+				"Example: mtb profile add prod\n"+
+				"         mtb profile add prod --base-url https://example.com/cgi-bin/mt/mt-data-api.cgi"),
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			f, err := a.env.Store.Load()
@@ -166,28 +178,33 @@ func (a *App) newProfileAddCmd() *cobra.Command {
 					"プロファイル %q はすでにあります。変更は mtb profile set --profile %s を使ってください",
 					"profile %q already exists; change it with mtb profile set --profile %s"), name, name)
 			}
+			draft := config.Profile{
+				ClientID:           a.g.clientID,
+				Username:           username,
+				DefaultSiteID:      siteID,
+				InsecureSkipVerify: a.g.insecure,
+			}
 			baseURL := a.g.baseURL
 			adminURL = config.NormalizeAdminURL(adminURL)
 			if baseURL == "" && a.env.Prompt != nil && a.env.Prompt.Interactive() {
-				if baseURL, adminURL, err = a.askProfileURLs(adminURL); err != nil {
-					return err
-				}
-			} else if baseURL == "" && adminURL != "" {
+				return a.profileAddGuided(cmd.Context(), f, name, adminURL, apiVersion, draft, use)
+			}
+			if baseURL == "" && adminURL != "" {
 				// 対話できない場面で管理画面の URL だけ渡されたら、推測したものを使い、そう伝える
 				if baseURL = config.GuessDataAPIURL(adminURL); baseURL != "" {
 					fmt.Fprintf(a.env.Err, i18n.T(
-						"Data API の URL は管理画面の URL から推測しました: %s（違っていたら --base-url で指定してください）\n",
-						"The Data API URL was guessed from the admin screen URL: %s (pass --base-url if it is wrong)\n"), baseURL)
+						"Data API の URL は管理画面の URL から推測しました: %s（異なる場合は --base-url で指定してください）\n",
+						"The Data API URL was guessed from the admin screen URL: %s (pass --base-url if it differs)\n"), baseURL)
 				}
 			}
 			if baseURL == "" {
 				return errors.New(i18n.T(
-					"接続先の URL が要ります（--base-url でも指定できます）",
+					"接続先の URL が必要です（--base-url でも指定できます）",
 					"the connection URL is required (you can also pass --base-url)"))
 			}
 			base, version := config.NormalizeBaseURL(baseURL, apiVersion)
 			if apiVersion == "" && !urlHasVersion(baseURL) {
-				// 版を指定されていなければ、サーバに聞いて決めます。
+				// バージョンを指定されていなければ、サーバに問い合わせて決めます。
 				if version, err = a.decideVersion(cmd.Context(), base); err != nil {
 					return err
 				}
@@ -195,38 +212,21 @@ func (a *App) newProfileAddCmd() *cobra.Command {
 			if config.VersionNumber(version) < 1 {
 				return invalidVersion(version)
 			}
-			f.Profiles[name] = &config.Profile{
-				BaseURL:            base,
-				AdminURL:           adminURL,
-				APIVersion:         version,
-				ClientID:           a.g.clientID,
-				Username:           username,
-				DefaultSiteID:      siteID,
-				InsecureSkipVerify: a.g.insecure,
-			}
-			if use || f.Current == "" {
-				f.Current = name
-			}
-			if err := a.env.Store.Save(f); err != nil {
+			p := draft
+			p.BaseURL, p.AdminURL, p.APIVersion = base, adminURL, version
+			if err := a.saveNewProfile(f, name, &p, use); err != nil {
 				return err
-			}
-			fmt.Fprintf(a.env.Out, i18n.T("プロファイル %s を追加しました（%s/%s）\n", "Added profile %s (%s/%s)\n"), name, base, version)
-			if adminURL != "" {
-				fmt.Fprintf(a.env.Out, i18n.T("管理画面: %s\n", "Admin screen: %s\n"), adminURL)
-			}
-			if f.Current == name {
-				fmt.Fprintln(a.env.Out, i18n.T("既定のプロファイルにしました", "Made it the default profile"))
 			}
 			// 登録の次はサインイン、というのが普通の流れです。ここで
 			// 「次は mtb auth login を実行してください」と突き放すと、
-			// 打ち直しが1回増えるだけで誰も得をしません。
+			// 入力し直しが1回増えるだけで誰も得をしません。
 			return a.offerSignIn(cmd, name)
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&apiVersion, "api-version", "", i18n.T("Data API の版 v1〜v7（省くとサーバに問い合わせて決める。MT 6.2 は v3）", "Data API version v1 to v7 (leave it off to ask the server; MT 6.2 speaks v3)"))
-	f.StringVar(&adminURL, "admin-url", "", i18n.T("管理画面の URL（例: "+adminURLExample+"。mtb admin-url が使う。--base-url を省くとここから推測する）", "admin screen URL (e.g. "+adminURLExample+"; used by mtb admin-url; without --base-url the Data API URL is guessed from it)"))
-	f.StringVar(&username, "username", "", i18n.T("サインイン名（サインイン時の入力を省くため）", "sign-in name (so you are not asked for it at sign-in)"))
+	f.StringVar(&apiVersion, "api-version", "", i18n.T("Data API のバージョン v1〜v7（省略するとサーバに問い合わせて決定。MT 6.2 は v3）", "Data API version v1 to v7 (leave it off to ask the server; MT 6.2 speaks v3)"))
+	f.StringVar(&adminURL, "admin-url", "", i18n.T("管理画面の URL（例: "+adminURLExample+"。mtb admin-url が使用。--base-url を省略するとここから推測）", "admin screen URL (e.g. "+adminURLExample+"; used by mtb admin-url; without --base-url the Data API URL is guessed from it)"))
+	f.StringVar(&username, "username", "", i18n.T("サインイン名（サインイン時の入力を省略するため）", "sign-in name (so you are not asked for it at sign-in)"))
 	f.StringVar(&siteID, "site-id", "", i18n.T("既定のサイトID", "default site ID"))
 	f.BoolVar(&use, "use", false, i18n.T("追加したプロファイルを既定にする", "make the new profile the default"))
 	return cmd
@@ -241,12 +241,12 @@ func (a *App) newProfileSetCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "set",
-		Short: i18n.T("いまのプロファイルの設定を変える", "Change the settings of the current profile"),
+		Short: i18n.T("現在のプロファイルの設定を変更する", "Change the settings of the current profile"),
 		Long: i18n.T(
 			"--profile を付けなければ既定のプロファイルを変更します。\n"+
-				"指定したフラグだけを書き換えます。\n\n"+
+				"指定したフラグの項目だけを変更します。\n\n"+
 				"--base-url / --client-id / --insecure は共通フラグを使います。\n"+
-				"Data API の版を変えるのは --api-version です（版はプロファイルにだけ持たせます）。",
+				"Data API のバージョンは --api-version で変更します（バージョンはプロファイルごとに保持します）。",
 			"Without --profile this changes the default profile.\n"+
 				"Only the flags you pass are rewritten.\n\n"+
 				"--base-url / --client-id / --insecure are the global flags.\n"+
@@ -259,7 +259,7 @@ func (a *App) newProfileSetCmd() *cobra.Command {
 			}
 			if !r.FromFile {
 				return errors.New(i18n.T(
-					"設定ファイルにプロファイルがありません。mtb profile add で作ってください",
+					"設定ファイルにプロファイルがありません。mtb profile add で作成してください",
 					"the configuration file has no profiles; create one with mtb profile add"))
 			}
 			if cmd.Flags().Changed("api-version") && config.VersionNumber(apiVersion) < 1 {
@@ -321,7 +321,7 @@ func (a *App) newProfileSetCmd() *cobra.Command {
 			fmt.Fprintf(a.env.Out, i18n.T("プロファイル %s を更新しました\n", "Updated profile %s\n"), r.Name)
 			if !cred.Empty() && config.CanonicalBaseURL(cred.Origin) != config.CanonicalBaseURL(a.g.baseURL) {
 				fmt.Fprintf(a.env.Err, i18n.T(
-					"注意: 保存した認証情報は %s で発行したもので、新しい接続先には送りません。mtb auth login でサインインし直してください\n",
+					"注意: 保存した認証情報は %s で発行したもので、新しい接続先には送信しません。mtb auth login でサインインし直してください\n",
 					"note: the stored credentials were issued by %s and are not sent to the new server; sign in again with mtb auth login\n"),
 					cred.Origin)
 			}
@@ -329,8 +329,8 @@ func (a *App) newProfileSetCmd() *cobra.Command {
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&apiVersion, "api-version", "", i18n.T("Data API の版 v1〜v7（MT 6.2 は v3）", "Data API version v1 to v7 (MT 6.2 speaks v3)"))
-	f.StringVar(&adminURL, "admin-url", "", i18n.T("管理画面の URL（例: "+adminURLExample+"。空にすると消す）", "admin screen URL (e.g. "+adminURLExample+"; empty to remove it)"))
+	f.StringVar(&apiVersion, "api-version", "", i18n.T("Data API のバージョン v1〜v7（MT 6.2 は v3）", "Data API version v1 to v7 (MT 6.2 speaks v3)"))
+	f.StringVar(&adminURL, "admin-url", "", i18n.T("管理画面の URL（例: "+adminURLExample+"。空にすると削除）", "admin screen URL (e.g. "+adminURLExample+"; empty to remove it)"))
 	f.StringVar(&username, "username", "", i18n.T("サインイン名", "sign-in name"))
 	f.StringVar(&siteID, "site-id", "", i18n.T("既定のサイトID", "default site ID"))
 	return cmd
@@ -362,11 +362,11 @@ func (a *App) newProfileUseCmd() *cobra.Command {
 func (a *App) newProfileShowCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "show",
-		Short: i18n.T("いま使う接続先の解決結果を表示する", "Show the resolved connection settings"),
+		Short: i18n.T("現在使用される接続先の設定を表示する", "Show the resolved connection settings"),
 		Long: i18n.T(
 			"フラグ・環境変数・プロファイルを重ねた結果を表示します。\n"+
-				"「どのサーバを叩こうとしているのか」が分からなくなったときに使います。\n"+
-				"カレントディレクトリの .env を読んでいれば、その場所も出ます。",
+				"どのサーバに接続しようとしているのかを確認するときに使います。\n"+
+				"カレントディレクトリの .env を読み込んだ場合は、そのパスも表示します。",
 			"Show the result of layering flags, environment variables and the profile.\n"+
 				"Use it when you have lost track of which server you are about to call.\n"+
 				"If a .env in the current directory was read, its path is shown too."),
@@ -401,7 +401,7 @@ func (a *App) newProfileRemoveCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:     i18n.T("remove <名前>", "remove <name>"),
 		Aliases: []string{"rm"},
-		Short:   i18n.T("プロファイルと、その認証情報を消す", "Delete a profile and its credentials"),
+		Short:   i18n.T("プロファイルとその認証情報を削除する", "Delete a profile and its credentials"),
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]
@@ -413,7 +413,7 @@ func (a *App) newProfileRemoveCmd() *cobra.Command {
 				return fmt.Errorf(i18n.T("プロファイル %q がありません", "no such profile: %q"), name)
 			}
 			ok, err := a.confirm(fmt.Sprintf(i18n.T(
-				"プロファイル %s と保存済みの認証情報を消します。よろしいですか？",
+				"プロファイル %s と保存済みの認証情報を削除します。よろしいですか？",
 				"This deletes profile %s and its stored credentials. Continue?"), name))
 			if err != nil {
 				return err
@@ -461,14 +461,28 @@ func urlHasVersion(u string) bool {
 	return i >= 0 && config.VersionNumber(u[i+1:]) >= 1
 }
 
-// decideVersion は、版を指定されずにプロファイルを足すときの版を決めます。
+// decideVersion は、バージョンを指定されずにプロファイルを追加するときのバージョンを決めます
+// （URL をフラグで渡されたとき。対話で聞く流れは settleDataAPI）。
 //
-// サーバに v7 から v1 へ順に問い合わせ、通ったいちばん新しい版を既定にします。
-// 対話できればその版を選んだ状態で一覧を見せ（古い版に下げることもできる）、
-// 対話できなければそのまま使います。**調べられなくても登録は止めません**
+// サーバに v7 から v1 へ順に問い合わせ、通ったいちばん新しいバージョンを**聞かずに使います**。
+// 古いバージョンをあえて使う理由はまず無いので、選ばせない（12-22 決定。必要なら
+// mtb profile set --api-version か設定ファイルで変える）。**確認できなくても登録は止めません**
 // ——手元からまだ届かないサーバを先に登録することもあるためです。その場合は
-// v7 にして、あとで直せることを伝えます。
+// v7 にして、あとで変更できることを伝えます。
 func (a *App) decideVersion(ctx context.Context, base string) (string, error) {
+	top, err := a.probeVersion(ctx, base)
+	if err != nil {
+		fmt.Fprintf(a.env.Err, i18n.T(
+			"Data API のバージョンを確認できませんでした: %v\n%s として登録します。あとで mtb profile set --api-version で変更できます\n",
+			"Could not check the Data API version: %v\nRegistering it as %s; change it later with mtb profile set --api-version\n"),
+			err, config.DefaultAPIVersion)
+	}
+	return fmt.Sprintf("v%d", top), nil
+}
+
+// probeVersion はサーバが使える Data API のいちばん新しいバージョンを調べます。
+// 調べられなければ既定（v7）とエラーを返します。
+func (a *App) probeVersion(ctx context.Context, base string) (int, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -483,39 +497,190 @@ func (a *App) decideVersion(ctx context.Context, base string) (string, error) {
 	if a.g.verbose {
 		probe.Trace = a.env.Err
 	}
-	fmt.Fprintln(a.env.Err, i18n.T("Data API の版を調べています…", "Checking which Data API versions the server speaks..."))
+	fmt.Fprintln(a.env.Err, i18n.T("Data API のバージョンを確認しています…", "Checking which Data API versions the server supports..."))
 	detected, err := probe.DetectVersion(ctx, latest)
-
-	top := latest
-	if err == nil {
-		top = detected
-		fmt.Fprintf(a.env.Err, i18n.T("このサーバは Data API %s まで使えます\n", "This server speaks Data API up to %s\n"),
-			config.DescribeVersion(fmt.Sprintf("v%d", detected)))
-	} else {
-		fmt.Fprintf(a.env.Err, i18n.T(
-			"版を調べられませんでした: %v\n%s として登録します。あとで mtb profile set --api-version で直せます\n",
-			"Could not check the version: %v\nRegistering it as %s; fix it later with mtb profile set --api-version\n"),
-			err, config.DefaultAPIVersion)
+	if err != nil {
+		return latest, err
 	}
-	def := fmt.Sprintf("v%d", top)
-	if a.env.Prompt == nil || !a.env.Prompt.Interactive() {
-		return def, nil
-	}
+	fmt.Fprintf(a.env.Err, i18n.T("このサーバは Data API %sまで対応しています。このバージョンを使用します\n", "This server supports Data API up to %s; using that version\n"),
+		config.DescribeVersion(fmt.Sprintf("v%d", detected)))
+	return detected, nil
+}
 
-	options := make([]prompt.Option, 0, top)
-	for v := top; v >= 1; v-- {
-		value := fmt.Sprintf("v%d", v)
-		label := config.DescribeVersion(value)
-		if v == top {
-			if err == nil {
-				label += i18n.T(" ← このサーバの最新", " ← the newest this server speaks")
-			} else {
-				label += i18n.T(" ← 既定", " ← default")
-			}
+// settleDataAPI は対話で Data API の URL とバージョンを決めます。
+//
+// 先にバージョンを確認し、**接続できなければ URL の訂正を求めます。** 誤った URL のまま登録すると、
+// 症状は以後のすべてのコマンドの 404 になり、原因が分かりにくいためです。
+// まだ届かないサーバを先に登録したいこともあるので、URL を変えずに Enter を押せば、
+// 確認しないまま既定のバージョンで登録します。
+func (a *App) settleDataAPI(ctx context.Context, raw, apiVersion string) (string, string, error) {
+	for {
+		base, version := config.NormalizeBaseURL(raw, apiVersion)
+		if apiVersion != "" || urlHasVersion(raw) {
+			return base, version, nil
 		}
-		options = append(options, prompt.Option{Value: value, Label: label})
+		top, err := a.probeVersion(ctx, base)
+		if err == nil {
+			return base, fmt.Sprintf("v%d", top), nil
+		}
+		fmt.Fprintf(a.env.Err, i18n.T(
+			"Data API に接続できませんでした: %v\n",
+			"Could not connect to the Data API: %v\n"), err)
+		next, err := a.env.Prompt.Line(i18n.T(
+			"正しい Data API の URL（変更せずに Enter を押すと、確認せずに "+config.DefaultAPIVersion+" で登録します）",
+			"Correct Data API URL (press Enter without changing it to register it unchecked as "+config.DefaultAPIVersion+")"), raw)
+		if err != nil {
+			return "", "", err
+		}
+		next = strings.TrimSpace(next)
+		if next == "" || config.CanonicalBaseURL(next) == config.CanonicalBaseURL(raw) {
+			fmt.Fprintf(a.env.Err, i18n.T(
+				"確認せずに %s で登録します。あとで mtb profile set --base-url・--api-version で変更できます\n",
+				"Registering it unchecked as %s; change it later with mtb profile set --base-url / --api-version\n"),
+				config.DefaultAPIVersion)
+			return base, config.DefaultAPIVersion, nil
+		}
+		raw = next
 	}
-	return a.env.Prompt.Select(i18n.T("Data API の版", "Data API version"), options, def)
+}
+
+// profileAddGuided は対話でプロファイルを追加します（--base-url を渡されなかったとき）。
+//
+// 利用者が知っているのはブラウザで開いている管理画面の URL なので、そこから始めます。
+//
+//  1. 管理画面の URL を聞く
+//  2. mtb Connect があれば、管理画面で許可してサインインするか聞く
+//     → 許可を受ける。Data API の URL はプラグインが教える（設定が無ければ推測）
+//  3. 無ければ（断られたら）Data API の URL を推測して聞く
+//  4. どちらも、Data API のバージョンを確認して最新を使う（選ばせない）。接続できなければ URL の訂正を求める
+//  5. 登録し、mtb Connect ならセッションを保存、そうでなければユーザー名と Webサービスパスワードを聞く
+func (a *App) profileAddGuided(ctx context.Context, f *config.File, name, adminURL, apiVersion string, draft config.Profile, use bool) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	var err error
+	if adminURL == "" {
+		adminURL, err = a.env.Prompt.Line(i18n.T(
+			"管理画面の URL（例: "+adminURLExample+"。不明な場合は空欄のまま Enter）",
+			"Admin screen URL (e.g. "+adminURLExample+"; leave it empty if you do not know it)"), "")
+		if err != nil {
+			return err
+		}
+		adminURL = config.NormalizeAdminURL(adminURL)
+	}
+	dataURL := ""
+	if config.IsDataAPIURL(adminURL) {
+		// Data API の URL が入力された。それを使い、管理画面の URL は推測する
+		fmt.Fprintln(a.env.Err, i18n.T(
+			"入力された URL は Data API の URL と判断しました。そのまま使用し、管理画面の URL は推測します",
+			"That looks like the Data API URL; it is used as is and the admin screen URL is guessed"))
+		dataURL, adminURL = adminURL, config.GuessAdminURL(adminURL)
+	}
+
+	var res *api.ConnectResult
+	if adminURL != "" && dataURL == "" {
+		conn := a.newConnector(adminURL, a.g.insecure)
+		info, ierr := conn.Info(ctx)
+		switch {
+		case ierr == nil:
+			ok, err := a.env.Prompt.Confirm(i18n.T(
+				"この MT には mtb Connect が導入されています。管理画面で許可してサインインしますか？（Webサービスパスワードは不要です）",
+				"This Movable Type has mtb Connect. Sign in by approving in the admin screen? (no Web Services Password needed)"), true)
+			if err != nil {
+				return err
+			}
+			if ok {
+				if res, err = a.connectAuthorize(ctx, name, conn, info, connectOptions{}); err != nil {
+					return err
+				}
+			}
+		case !errors.Is(ierr, api.ErrConnectUnavailable):
+			fmt.Fprintf(a.env.Err, i18n.T("管理画面に接続できませんでした: %v\n", "Could not reach the admin screen: %v\n"), ierr)
+		}
+	}
+
+	switch {
+	case dataURL != "":
+	case res != nil && res.DataAPIURL != "" && sameOriginURL(adminURL, res.DataAPIURL):
+		dataURL = res.DataAPIURL
+		fmt.Fprintf(a.env.Err, i18n.T("Data API の URL: %s（mtb Connect から取得）\n", "Data API URL: %s (from mtb Connect)\n"), dataURL)
+	case res != nil && res.DataAPIURL != "":
+		// 管理画面と別のホスト（または https から http）を指している。そのまま採ると、以後のトークンが
+		// その先へ送られる（プラグインの設定を書き換えられた MT なら攻撃者のホスト）。自動では採らず、
+		// 推測した URL を既定値にして聞く
+		fmt.Fprintf(a.env.Err, i18n.T(
+			"注意: mtb Connect に設定された Data API の URL（%s）は、管理画面と別のホストまたはプロトコルを指しているため、自動では使用しません。正しい場合は入力してください\n",
+			"Note: the Data API URL set in mtb Connect (%s) points at another host or protocol than the admin screen, so it is not used automatically. Enter it if it is correct\n"),
+			printable(res.DataAPIURL))
+		if dataURL, err = a.env.Prompt.Line(i18n.T("Data API の URL", "Data API URL"), config.GuessDataAPIURL(adminURL)); err != nil {
+			return err
+		}
+	case res != nil && config.GuessDataAPIURL(adminURL) != "":
+		dataURL = config.GuessDataAPIURL(adminURL)
+		fmt.Fprintf(a.env.Err, i18n.T("Data API の URL: %s（管理画面の URL から推測）\n", "Data API URL: %s (guessed from the admin screen URL)\n"), dataURL)
+	default:
+		guess := config.GuessDataAPIURL(adminURL)
+		label := i18n.T("Data API の URL（例: "+baseURLExample+"）", "Data API URL (e.g. "+baseURLExample+")")
+		if guess != "" {
+			label = i18n.T("Data API の URL（管理画面の URL から推測。異なる場合は修正してください）",
+				"Data API URL (guessed from the admin screen URL; correct it if it differs)")
+		}
+		if dataURL, err = a.env.Prompt.Line(label, guess); err != nil {
+			return err
+		}
+	}
+	if strings.TrimSpace(dataURL) == "" {
+		return errors.New(i18n.T(
+			"Data API の URL が必要です（--base-url でも指定できます）",
+			"the Data API URL is required (you can also pass --base-url)"))
+	}
+
+	base, version, err := a.settleDataAPI(ctx, dataURL, apiVersion)
+	if err != nil {
+		return err
+	}
+	if config.VersionNumber(version) < 1 {
+		return invalidVersion(version)
+	}
+	p := draft
+	p.BaseURL, p.AdminURL, p.APIVersion = base, adminURL, version
+	if res != nil && res.Credential.Username != "" {
+		p.Username = res.Credential.Username
+	}
+	if err := a.saveNewProfile(f, name, &p, use); err != nil {
+		return err
+	}
+
+	a.g.profile = name
+	a.resolved = nil
+	if res == nil {
+		return a.signIn(signInOptions{skipConnect: true})
+	}
+	r, err := a.resolve()
+	if err != nil {
+		return err
+	}
+	conn := a.newConnector(adminURL, a.g.insecure)
+	return a.connectSave(r, conn, res)
+}
+
+// saveNewProfile はプロファイルを登録して、登録した内容を表示します。
+func (a *App) saveNewProfile(f *config.File, name string, p *config.Profile, use bool) error {
+	f.Profiles[name] = p
+	if use || f.Current == "" {
+		f.Current = name
+	}
+	if err := a.env.Store.Save(f); err != nil {
+		return err
+	}
+	fmt.Fprintf(a.env.Out, i18n.T("プロファイル %s を追加しました（%s/%s）\n", "Added profile %s (%s/%s)\n"), name, p.BaseURL, p.APIVersion)
+	if p.AdminURL != "" {
+		fmt.Fprintf(a.env.Out, i18n.T("管理画面: %s\n", "Admin screen: %s\n"), p.AdminURL)
+	}
+	if f.Current == name {
+		fmt.Fprintln(a.env.Out, i18n.T("既定のプロファイルに設定しました", "Made it the default profile"))
+	}
+	return nil
 }
 
 // offerSignIn は追加したプロファイルで、そのままサインインするか聞きます。
@@ -524,7 +689,7 @@ func (a *App) decideVersion(ctx context.Context, base string) (string, error) {
 // のが一番たちが悪いので、次にやることだけ伝えて終わります。
 func (a *App) offerSignIn(cmd *cobra.Command, name string) error {
 	if a.env.Prompt == nil || !a.env.Prompt.Interactive() {
-		fmt.Fprintln(a.env.Out, i18n.T("次は mtb auth login --profile ", "Next: mtb auth login --profile ")+name)
+		fmt.Fprintln(a.env.Out, i18n.T("次の手順: mtb auth login --profile ", "Next: mtb auth login --profile ")+name)
 		return nil
 	}
 	ok, err := a.env.Prompt.Confirm(i18n.T(
@@ -533,7 +698,7 @@ func (a *App) offerSignIn(cmd *cobra.Command, name string) error {
 		return err
 	}
 	if !ok {
-		fmt.Fprintln(a.env.Out, i18n.T("次は mtb auth login --profile ", "Next: mtb auth login --profile ")+name)
+		fmt.Fprintln(a.env.Out, i18n.T("次の手順: mtb auth login --profile ", "Next: mtb auth login --profile ")+name)
 		return nil
 	}
 	// 追加したプロファイルを相手にします。--profile が付いていても、
@@ -550,7 +715,7 @@ func (a *App) offerSignIn(cmd *cobra.Command, name string) error {
 // 同じサーバを二重に登録したり、本番に向いたまま作業を続けたりしにくくなります。
 func (a *App) askProfileName(f *config.File) (string, error) {
 	if len(f.Profiles) > 0 {
-		fmt.Fprintln(a.env.Out, i18n.T("いまあるプロファイル:", "Profiles you already have:"))
+		fmt.Fprintln(a.env.Out, i18n.T("既存のプロファイル:", "Profiles you already have:"))
 		if err := a.writeProfileTable(a.env.Out, f); err != nil {
 			return "", err
 		}
@@ -558,7 +723,7 @@ func (a *App) askProfileName(f *config.File) (string, error) {
 	}
 	if a.env.Prompt == nil || !a.env.Prompt.Interactive() {
 		return "", errors.New(i18n.T(
-			"プロファイル名が要ります（例: mtb profile add prod）",
+			"プロファイル名が必要です（例: mtb profile add prod）",
 			"a profile name is required (for example: mtb profile add prod)"))
 	}
 	name, err := a.env.Prompt.Line(i18n.T(
@@ -568,45 +733,9 @@ func (a *App) askProfileName(f *config.File) (string, error) {
 		return "", err
 	}
 	if name == "" {
-		return "", errors.New(i18n.T("プロファイル名が要ります", "a profile name is required"))
+		return "", errors.New(i18n.T("プロファイル名が必要です", "a profile name is required"))
 	}
 	return name, nil
-}
-
-// askProfileURLs は対話で URL を聞きます。先に管理画面、次に Data API。
-//
-// 利用者が知っているのはブラウザで開いている管理画面の URL のほうで、
-// mt-data-api.cgi の場所は知らないことが多い。管理画面から推測した URL を
-// 既定値にすれば、たいていは Enter だけで済む。例は「見せるだけ」で既定値に
-// しない（何も打たずに Enter で example.com が登録されないように）。
-func (a *App) askProfileURLs(adminURL string) (baseURL, admin string, err error) {
-	if adminURL == "" {
-		adminURL, err = a.env.Prompt.Line(i18n.T(
-			"管理画面の URL（例: "+adminURLExample+"。分からなければ空のまま Enter）",
-			"Admin screen URL (e.g. "+adminURLExample+"; leave it empty if you do not know it)"), "")
-		if err != nil {
-			return "", "", err
-		}
-		adminURL = config.NormalizeAdminURL(adminURL)
-	}
-	guess := config.GuessDataAPIURL(adminURL)
-	if config.IsDataAPIURL(adminURL) {
-		// Data API の URL を入れてしまった。それを既定値に回し、管理画面は推測する
-		fmt.Fprintln(a.env.Err, i18n.T(
-			"それは Data API の URL のようです。次の質問の既定値にし、管理画面の URL は推測します",
-			"That looks like the Data API URL; it becomes the default of the next question and the admin screen URL is guessed"))
-		guess, adminURL = adminURL, config.GuessAdminURL(adminURL)
-	}
-	// 例を添える。「URL」とだけ聞かれても、サイトのトップと
-	// mt-data-api.cgi までのどちらを入れるのか分からない。
-	// ここを取り違えたときの症状は全コマンドの 404 なので、
-	// 入力の前に見せておく価値がある。
-	label := i18n.T("Data API の URL（例: "+baseURLExample+"）", "Data API URL (e.g. "+baseURLExample+")")
-	if guess != "" {
-		label = i18n.T("Data API の URL（管理画面から推測。違っていれば直す）", "Data API URL (guessed from the admin screen; correct it if wrong)")
-	}
-	baseURL, err = a.env.Prompt.Line(label, guess)
-	return baseURL, adminURL, err
 }
 
 // describeAdminURL は管理画面の URL を表示用にします。登録が無ければ推測を添えます。
@@ -644,6 +773,32 @@ func joinNames(names []string) string {
 
 func invalidVersion(v string) error {
 	return usagef(i18n.T(
-		"Data API の版 %q は使えません（v1〜v7 の形で指定してください）",
+		"Data API のバージョン %q は使用できません（v1〜v7 の形式で指定してください）",
 		"Data API version %q is not valid (give it as v1 to v7)"), v)
+}
+
+// sameOriginURL は2つの URL のスキーム・ホスト・ポートが同じかです。b は制御文字を含まない http(s) の URL に限ります。
+func sameOriginURL(a, b string) bool {
+	if printable(b) != b {
+		return false
+	}
+	ua, err := url.Parse(strings.TrimSpace(a))
+	if err != nil {
+		return false
+	}
+	ub, err := url.Parse(strings.TrimSpace(b))
+	if err != nil || (ub.Scheme != "http" && ub.Scheme != "https") {
+		return false
+	}
+	return strings.EqualFold(ua.Scheme, ub.Scheme) && strings.EqualFold(ua.Host, ub.Host)
+}
+
+// printable はサーバーから受け取った文字列から制御文字を取り除きます（端末の制御を流し込ませない）。
+func printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) {
+			return -1
+		}
+		return r
+	}, s)
 }

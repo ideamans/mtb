@@ -56,7 +56,7 @@ type assetReplacer struct {
 func (a *App) newAssetReplacer(ctx context.Context, client *api.Client, siteID string) (*assetReplacer, error) {
 	if siteID == "" {
 		return nil, usagef("%s", i18n.T(
-			"--replace にはサイトIDが要ります", "--replace needs a site ID"))
+			"--replace にはサイトIDが必要です", "--replace needs a site ID"))
 	}
 	// 同名のアセットを探して消すのに、アセットの一覧と削除（v2〜）を使います。
 	if err := a.requireAPI(http.MethodGet, "/sites/%s/assets"); err != nil {
@@ -78,7 +78,7 @@ func (a *App) newAssetReplacer(ctx context.Context, client *api.Client, siteID s
 	}
 	if err := json.Unmarshal(resp.Body, &site); err != nil || site.SiteURL == "" {
 		return nil, fmt.Errorf(i18n.T(
-			"--replace: サイト（ID %s）のURLが分かりません",
+			"--replace: サイト（ID %s）のURLを特定できません",
 			"--replace: cannot determine the URL of site %s"), siteID)
 	}
 	return &assetReplacer{app: a, client: client, siteID: siteID, siteURL: site.SiteURL}, nil
@@ -121,13 +121,13 @@ func (r *assetReplacer) remove(ctx context.Context, dest, filename string) error
 			Path:   "/sites/" + r.siteID + "/assets/" + id,
 		}); err != nil {
 			return fmt.Errorf(i18n.T(
-				"--replace: 既存のアセット %s を消せません: %w",
+				"--replace: 既存のアセット %s を削除できません: %w",
 				"--replace: cannot delete the existing asset %s: %w"), id, err)
 		}
 		r.removed++
 		if r.app.g.verbose {
 			fmt.Fprintf(r.app.env.Err, i18n.T(
-				"既存のアセット %s を消しました（%s）\n",
+				"既存のアセット %s を削除しました（%s）\n",
 				"deleted the existing asset %s (%s)\n"), id, want)
 		}
 		return nil

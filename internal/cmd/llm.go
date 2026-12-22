@@ -36,7 +36,7 @@ func (a *App) warnExtensionErrors() {
 	}
 	if len(a.env.DotEnvIgnored) > 0 {
 		fmt.Fprintf(a.env.Err, i18n.T(
-			"警告: .env の %s は読みません（プロセスの環境変数でだけ効きます。%s）\n",
+			"警告: .env の %s は読み込みません（プロセスの環境変数でのみ有効です。%s）\n",
 			"warning: %s in .env is ignored (it only takes effect from the process environment; %s)\n"),
 			strings.Join(a.env.DotEnvIgnored, ", "), a.env.DotEnvPath)
 	}
@@ -54,10 +54,10 @@ func (a *App) addLLMCmd() {
 	var toc bool
 	var sections []string
 	cmd.Flags().BoolVar(&toc, "toc", false, i18n.T(
-		"章の目次（見出しと行数）だけを出す",
+		"章の目次（見出しと行数）だけを出力する",
 		"print only the table of contents (headings and line counts)"))
 	cmd.Flags().StringArrayVar(&sections, "section", nil, i18n.T(
-		"見出しにこの語を含む章だけを出す（繰り返せる。例: --section 失敗モード）",
+		"見出しにこの語を含む章だけを出力する（繰り返し指定可。例: --section 失敗モード）",
 		"print only the chapters whose heading contains this text (repeatable, e.g. --section 失敗モード)"))
 	inner := cmd.RunE
 	cmd.RunE = func(c *cobra.Command, args []string) error {
@@ -83,7 +83,7 @@ func (a *App) addLLMCmd() {
 		}
 		if len(picked) == 0 {
 			return usagef(i18n.T(
-				"見出しに %q を含む章がありません。mtb llm --toc で見出しを確かめてください",
+				"見出しに %q を含む章がありません。mtb llm --toc で見出しを確認してください",
 				"no chapter heading contains %q; see the headings with mtb llm --toc"), strings.Join(sections, `", "`))
 		}
 		_, err = io.WriteString(c.OutOrStdout(), strings.Join(picked, "\n\n")+"\n")
@@ -139,7 +139,7 @@ func splitChapters(md string) []llmChapter {
 
 func writeTOC(w io.Writer, chapters []llmChapter) error {
 	fmt.Fprintln(w, i18n.T(
-		"# mtb llm の目次（行・行数・見出し）。章は mtb llm --section <見出しの一部> で丸ごと読める",
+		"# mtb llm の目次（行・行数・見出し）。章全体は mtb llm --section <見出しの一部> で表示できる",
 		"# Contents of mtb llm (line, length, heading). Read a whole chapter with mtb llm --section <part of heading>"))
 	for _, ch := range chapters {
 		indent := ""

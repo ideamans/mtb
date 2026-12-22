@@ -102,7 +102,7 @@ func TestVerifyPublishDoesNotFailWhenLogIsUnreadable(t *testing.T) {
 	if err := h.run("sites", "entries", "update", "4", "7", "--entry", `{"title":"x"}`, "--verify-publish"); err != nil {
 		t.Fatalf("ログが読めないだけで失敗しました: %v", err)
 	}
-	if !strings.Contains(h.errOut.String(), "確かめられません") {
+	if !strings.Contains(h.errOut.String(), "確認できません") {
 		t.Errorf("確かめられなかった旨が出ていません: %q", h.errOut.String())
 	}
 	if len(h.doer.sent) != 2 {

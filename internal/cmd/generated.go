@@ -120,17 +120,17 @@ func (a *App) newOperationCmd(sc *spec.Command) *cobra.Command {
 	}
 	if !hasServerFields(sc) {
 		f.String(fieldsFlag, "", i18n.T(
-			"応答から取り出す属性をカンマ区切りで指定（このエンドポイントはサーバが未対応のため手元で絞ります）",
+			"応答から取り出す属性をカンマ区切りで指定（このエンドポイントはサーバが未対応のためローカルで絞り込みます）",
 			"comma-separated fields to keep from the response (this endpoint has no server-side support, so the filtering happens locally)"))
 	}
 	if hasPagination(sc) {
 		f.Bool(allFlag, false, i18n.T(
-			"全ページを取得して1つの応答にまとめる（limit と offset は自動で動かします）",
+			"全ページを取得して1つの応答にまとめる（limit と offset は自動で調整します）",
 			"fetch every page and merge them into one response (limit and offset are driven automatically)"))
 	}
 	if hasObjectBody(sc) {
 		f.StringArray(setFlag, nil, i18n.T(
-			"リソース本体を項目ごとに組み立てる（<フラグ>.<項目>=<値>、値の @ファイル名 でファイルから読む、繰り返し可）",
+			"リソース本体を項目ごとに組み立てる（<フラグ>.<項目>=<値>、値の @ファイル名 でファイルから読み込む、繰り返し可）",
 			"build the resource body field by field (<flag>.<field>=<value>; a value of @filename is read from that file; repeatable)"))
 		f.StringArray(setJSONFlag, nil, i18n.T(
 			"--set と同じだが値を JSON として解釈する（数値・真偽値・入れ子）",
@@ -138,29 +138,29 @@ func (a *App) newOperationCmd(sc *spec.Command) *cobra.Command {
 	}
 	if hasUploadPath(sc) {
 		f.Bool(replaceFlag, false, i18n.T(
-			"送り先に同名のアセットがあれば消してから送る（MT は上書きできません）",
+			"送信先に同名のアセットがあれば削除してから送信する（MT は上書きできません）",
 			"delete any asset with the same name at the destination first (MT cannot overwrite)"))
 	}
 	if hasFileParam(sc) {
 		f.String(dirFlag, "", i18n.T(
-			"ディレクトリを丸ごと送る（--file の代わり。下の階層も送り先に写します）",
+			"ディレクトリごと送信する（--file の代わり。下位の階層も送信先に同じ構成で配置します）",
 			"send a whole directory instead of --file (subdirectories are mirrored at the destination)"))
 	}
 	if isRebuild(sc.Ops[0]) {
 		f.Bool(waitFlag, false, i18n.T(
-			"restIds が空になるまで呼び直す（進まなくなったら、その旨を出して終了コード 8 で止まります）",
+			"restIds が空になるまで繰り返し呼び出す（進まなくなった場合は、その旨を表示して終了コード 8 で終了します）",
 			"keep calling until restIds is empty (if it stops progressing, say so and exit with code 8)"))
 	}
 	if _, ok := isSweeping(sc.Ops[0]); ok {
 		f.String(confirmFlag, "", i18n.T(
-			"対象の名前。入れ物ごと壊す操作では --yes に加えて必要です",
+			"対象の名前。サイトなどを丸ごと削除・初期化する操作では --yes に加えて必要です",
 			"name of the target; operations that destroy a whole container need this on top of --yes"))
 	}
 	f.StringArray(extraQueryFlag, nil, i18n.T(
-		"定義に無いクエリを足す（key=value、値の @ファイル名 でファイルから読む、繰り返し可）",
+		"定義に無いクエリパラメータを追加する（key=value、値の @ファイル名 でファイルから読み込む、繰り返し可）",
 		"add a query parameter the definition does not list (key=value; a value of @filename is read from that file; repeatable)"))
 	f.StringArray(extraFormFlag, nil, i18n.T(
-		"定義に無い本文パラメータを足す（key=value、値の @ファイル名 でファイルから読む、繰り返し可）",
+		"定義に無い本文パラメータを追加する（key=value、値の @ファイル名 でファイルから読み込む、繰り返し可）",
 		"add a body parameter the definition does not list (key=value; a value of @filename is read from that file; repeatable)"))
 	return cmd
 }
@@ -294,7 +294,7 @@ func longDescription(sc *spec.Command, canonical []*spec.Param) string {
 		fmt.Fprintf(&b, "\n%s %s\n", op.Method, op.Path)
 		if op.Since > 1 {
 			fmt.Fprintf(&b, i18n.T(
-				"（Data API v%d 以降。接続先の版が足りなければ送らずに止めます）\n",
+				"（Data API v%d 以降。接続先のバージョンが古い場合は送信せずに中止します）\n",
 				"(Data API v%d or later; mtb stops before sending if the target's version is lower)\n"), op.Since)
 		}
 		if op.Deprecated {
@@ -309,7 +309,7 @@ func longDescription(sc *spec.Command, canonical []*spec.Param) string {
 	}
 	if len(sc.Ops) > 1 {
 		b.WriteString(i18n.T(
-			"\n末尾のIDを省くと、IDを取らない方のエンドポイントを呼びます。\n",
+			"\n末尾のIDを省略すると、IDを取らないほうのエンドポイントを呼び出します。\n",
 			"\nLeave off the trailing ID to call the endpoint that does not take one.\n"))
 	}
 	if len(canonical) > 0 {
@@ -323,7 +323,7 @@ func longDescription(sc *spec.Command, canonical []*spec.Param) string {
 	}
 	if hasObjectBody(sc) {
 		b.WriteString(i18n.T(
-			"\nリソース本体を取るフラグには JSON を渡します。@ファイル名 でファイルから、\n"+
+			"\nリソース本体を受け取るフラグには JSON を指定します。@ファイル名 でファイルから、\n"+
 				"- で標準入力から読み込めます。\n",
 			"\nFlags that take a resource body expect JSON. Use @filename to read it from a\n"+
 				"file, or - to read it from standard input.\n"))

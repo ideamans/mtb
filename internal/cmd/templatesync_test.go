@@ -64,7 +64,7 @@ func TestTemplatePushSendsOnlyChanged(t *testing.T) {
 	if !strings.HasSuffix(puts[0].URL, "/templates/218") {
 		t.Errorf("送り先が違います: %s", puts[0].URL)
 	}
-	if !strings.Contains(h.errOut.String(), "変わっていない 1 件") {
+	if !strings.Contains(h.errOut.String(), "変更の無い 1 件") {
 		t.Errorf("送らなかった件数を報告していません: %s", h.errOut.String())
 	}
 }

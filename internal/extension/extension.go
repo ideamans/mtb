@@ -195,7 +195,7 @@ func Load(read ReadFunc, dir string) (*Extension, error) {
 	}
 	e := &Extension{Dir: dir}
 	if err := json.Unmarshal(raw, &e.Manifest); err != nil {
-		return nil, fmt.Errorf(i18n.T("%s を読めません: %w", "cannot read %s: %w"), ManifestFile, err)
+		return nil, fmt.Errorf(i18n.T("%s を読み込めません: %w", "cannot read %s: %w"), ManifestFile, err)
 	}
 	if err := e.Manifest.validate(); err != nil {
 		return nil, err
@@ -208,11 +208,11 @@ func Load(read ReadFunc, dir string) (*Extension, error) {
 	}
 	raw, err = read(filepath.Join(dir, specFile))
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("拡張 %s の定義 %s を読めません: %w", "extension %s: cannot read the definition %s: %w"), e.Name, specFile, err)
+		return nil, fmt.Errorf(i18n.T("拡張 %s の定義 %s を読み込めません: %w", "extension %s: cannot read the definition %s: %w"), e.Name, specFile, err)
 	}
 	s := &spec.Spec{}
 	if err := json.Unmarshal(raw, s); err != nil {
-		return nil, fmt.Errorf(i18n.T("拡張 %s の定義 %s を読めません: %w", "extension %s: cannot read the definition %s: %w"), e.Name, specFile, err)
+		return nil, fmt.Errorf(i18n.T("拡張 %s の定義 %s を読み込めません: %w", "extension %s: cannot read the definition %s: %w"), e.Name, specFile, err)
 	}
 	if err := Normalize(s); err != nil {
 		return nil, fmt.Errorf(i18n.T("拡張 %s の定義: %w", "definition of extension %s: %w"), e.Name, err)
@@ -224,7 +224,7 @@ func Load(read ReadFunc, dir string) (*Extension, error) {
 		e.LLMDoc = termsafe.Text(string(raw))
 	} else if llmFile != "" || !errors.Is(err, fs.ErrNotExist) {
 		// 明示した章が無いのは書き損じ。既定の llm.md が無いのは構わない。
-		return nil, fmt.Errorf(i18n.T("拡張 %s の章 %s を読めません: %w", "extension %s: cannot read the chapter %s: %w"), e.Name, firstNonEmpty(llmFile, defaultLLMFile), err)
+		return nil, fmt.Errorf(i18n.T("拡張 %s の章 %s を読み込めません: %w", "extension %s: cannot read the chapter %s: %w"), e.Name, firstNonEmpty(llmFile, defaultLLMFile), err)
 	}
 
 	if e.ClaudePlugin != "" {
@@ -257,14 +257,14 @@ func (m *Manifest) sanitize() {
 func (m *Manifest) validate() error {
 	if !namePattern.MatchString(m.Name) {
 		return fmt.Errorf(i18n.T(
-			"%s の name %q は英小文字・数字・ハイフンで書いてください",
+			"%s の name %q は英小文字・数字・ハイフンで記述してください",
 			"%s: name %q must be lowercase letters, digits and hyphens"), ManifestFile, m.Name)
 	}
 	if m.Version == "" {
 		return fmt.Errorf(i18n.T("拡張 %s に version がありません", "extension %s has no version"), m.Name)
 	}
 	if !ValidVersion(m.Version) {
-		return fmt.Errorf(i18n.T("拡張 %s の version %q は版の形（0.4.0）で書いてください", "extension %s: version %q must be a version such as 0.4.0"), m.Name, m.Version)
+		return fmt.Errorf(i18n.T("拡張 %s の version %q はバージョンの形式（0.4.0）で記述してください", "extension %s: version %q must be a version such as 0.4.0"), m.Name, m.Version)
 	}
 	if m.Description == "" {
 		return fmt.Errorf(i18n.T("拡張 %s に description がありません", "extension %s has no description"), m.Name)
@@ -273,19 +273,19 @@ func (m *Manifest) validate() error {
 		return fmt.Errorf(i18n.T("拡張 %s の requires.mtPlugin に name がありません", "requires.mtPlugin of extension %s has no name"), m.Name)
 	}
 	if m.Requires != nil && m.Requires.MTB != "" && ParseVersion(m.Requires.MTB) == nil {
-		return fmt.Errorf(i18n.T("拡張 %s の requires.mtb %q は版の形（0.4.0）で書いてください", "extension %s: requires.mtb %q must be a version such as 0.4.0"), m.Name, m.Requires.MTB)
+		return fmt.Errorf(i18n.T("拡張 %s の requires.mtb %q はバージョンの形式（0.4.0）で記述してください", "extension %s: requires.mtb %q must be a version such as 0.4.0"), m.Name, m.Requires.MTB)
 	}
 	if c := m.Contributes; c != nil {
 		for _, a := range c.Commands {
 			if a == nil || len(a.Command) == 0 {
-				return fmt.Errorf(i18n.T("拡張 %s の contributes.commands に command の無いものがあります", "extension %s: an entry of contributes.commands has no command"), m.Name)
+				return fmt.Errorf(i18n.T("拡張 %s の contributes.commands に command の無い項目があります", "extension %s: an entry of contributes.commands has no command"), m.Name)
 			}
 			if err := checkNames(a.Command); err != nil {
 				return err
 			}
 			if !allowedTarget(a.Run) {
 				return fmt.Errorf(i18n.T(
-					"拡張 %s の別名 %s の行き先 %q には使えません（使えるのは license activate・status・deactivate）",
+					"拡張 %s の別名 %s の参照先に %q は使用できません（使用できるのは license activate・status・deactivate）",
 					"extension %s: alias %s cannot run %q (allowed: license activate, status, deactivate)"),
 					m.Name, strings.Join(a.Command, " "), strings.Join(a.Run, " "))
 			}
@@ -294,7 +294,7 @@ func (m *Manifest) validate() error {
 	for _, p := range []string{m.Spec, m.LLM, m.ClaudePlugin} {
 		if p != "" && (path.IsAbs(p) || strings.HasPrefix(path.Clean(p), "..")) {
 			return fmt.Errorf(i18n.T(
-				"拡張 %s のパス %q は拡張のディレクトリの中を指してください",
+				"拡張 %s のパス %q は拡張のディレクトリ内を指定してください",
 				"extension %s: path %q must point inside the extension directory"), m.Name, p)
 		}
 	}
@@ -377,14 +377,14 @@ func Normalize(s *spec.Spec) error {
 			op.Method = strings.ToUpper(op.Method)
 			op.Summary, op.Description, op.DocURL = termsafe.Line(op.Summary), termsafe.Text(op.Description), termsafe.Line(op.DocURL)
 			if !methods[op.Method] {
-				return fmt.Errorf(i18n.T("%s: method %q は使えません", "%s: method %q is not supported"), where, op.Method)
+				return fmt.Errorf(i18n.T("%s: method %q は使用できません", "%s: method %q is not supported"), where, op.Method)
 			}
 			if !strings.HasPrefix(op.Path, "/") {
-				return fmt.Errorf(i18n.T("%s: path は / で始めてください（%q）", "%s: path must start with / (%q)"), where, op.Path)
+				return fmt.Errorf(i18n.T("%s: path は / で始まる必要があります（%q）", "%s: path must start with / (%q)"), where, op.Path)
 			}
 			if !validOpPath(op.Path) {
 				return fmt.Errorf(i18n.T(
-					"%s: path %q は使えません（? # %% \\ .. // 空白・制御文字を含めない）",
+					"%s: path %q は使用できません（? # %% \\ .. // 空白・制御文字を含めないでください）",
 					"%s: path %q is not allowed (no ? # %% \\ .. // whitespace or control characters)"), where, op.Path)
 			}
 			for _, group := range [][]*spec.Param{op.PathParams, op.Query, op.Body} {
@@ -405,7 +405,7 @@ func Normalize(s *spec.Spec) error {
 					// __method は MT が本来のメソッドとして読む。書けると DELETE を GET や POST に見せかけ、
 					// 破壊的な操作の確認を回避できる
 					if strings.EqualFold(p.Name, "__method") {
-						return fmt.Errorf(i18n.T("%s: パラメータ __method は使えません", "%s: the parameter __method is not allowed"), where)
+						return fmt.Errorf(i18n.T("%s: パラメータ __method は使用できません", "%s: the parameter __method is not allowed"), where)
 					}
 					if p.Flag == "" {
 						p.Flag = Kebab(p.Name)
@@ -414,7 +414,7 @@ func Normalize(s *spec.Spec) error {
 						p.Type = "string"
 					}
 					if !types[p.Type] {
-						return fmt.Errorf(i18n.T("%s: %s の type %q は使えません", "%s: %s has an unsupported type %q"), where, p.Name, p.Type)
+						return fmt.Errorf(i18n.T("%s: %s の type %q は使用できません", "%s: %s has an unsupported type %q"), where, p.Name, p.Type)
 					}
 				}
 			}

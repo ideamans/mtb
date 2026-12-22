@@ -33,7 +33,7 @@ type tokenResponse struct {
 // パスワードは保存しません。
 func (c *Client) Login(ctx context.Context, username, password string, remember bool) (*config.Credential, error) {
 	if username == "" || password == "" {
-		return nil, errors.New(i18n.T("ユーザー名とパスワードが要ります", "a username and a password are required"))
+		return nil, errors.New(i18n.T("ユーザー名とパスワードが必要です", "a username and a password are required"))
 	}
 	form := url.Values{}
 	form.Set("username", username)

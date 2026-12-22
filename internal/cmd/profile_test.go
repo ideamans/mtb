@@ -7,6 +7,9 @@ import (
 	"github.com/ideamans/mtb/internal/config"
 )
 
+// endpointsOK はバージョンの確認（GET /v7/endpoints）が通った応答です。
+var endpointsOK = okJSON(`{"totalResults":1,"items":[{"id":"list_endpoints"}]}`)
+
 func TestProfileAddNormalizesURLAndBecomesCurrent(t *testing.T) {
 	h := newHarness(t, withoutProfile())
 	// リファレンスから /v7 ごと貼っても通ること
@@ -51,9 +54,9 @@ func TestProfileAddPromptsWhenInteractive(t *testing.T) {
 	h := newHarness(t, withoutProfile())
 	h.prompt.NotInteractive = false
 	h.prompt.Lines = []string{"", "https://asked.example.com/mt-data-api.cgi"} // 管理画面は飛ばす
-	h.prompt.Confirms = []bool{false}                                          // サインインは別のテストで見る
+	h.reply(endpointsOK)                                                       // バージョンの確認
 
-	h.mustRun("profile", "add", "prod")
+	_ = h.run("profile", "add", "prod") // サインインは別のテストで見る（ここではユーザー名が無くて止まる）
 
 	f, err := h.store.Load()
 	if err != nil {
@@ -70,9 +73,9 @@ func TestProfileAddPromptShowsExample(t *testing.T) {
 	h := newHarness(t, withoutProfile())
 	h.prompt.NotInteractive = false
 	h.prompt.Lines = []string{"", "https://asked.example.com/mt-data-api.cgi"} // 管理画面は飛ばす
-	h.prompt.Confirms = []bool{false}                                          // サインインは別のテストで見る
+	h.reply(endpointsOK)
 
-	h.mustRun("profile", "add", "prod")
+	_ = h.run("profile", "add", "prod")
 
 	asked := strings.Join(h.prompt.Asked, "\n")
 	if !strings.Contains(asked, baseURLExample) {
@@ -88,9 +91,10 @@ func TestProfileAddWithoutNameListsAndAsks(t *testing.T) {
 	h := newHarness(t)
 	h.prompt.NotInteractive = false
 	h.prompt.Lines = []string{"stg", "", "https://stg.example.com/mt-data-api.cgi"}
-	h.prompt.Confirms = []bool{false}
+	h.reply(endpointsOK)
 
-	out := h.mustRun("profile", "add")
+	_ = h.run("profile", "add")
+	out := h.out.String()
 
 	if !strings.Contains(out, "prod") {
 		t.Errorf("いまあるプロファイルが出ていません:\n%s", out)
@@ -315,7 +319,7 @@ func TestProfileAddOffersSignIn(t *testing.T) {
 	h.prompt.Lines = []string{"alice"}
 	h.prompt.Secrets = []string{"web-service-password"}
 	h.prompt.Confirms = []bool{true}
-	h.reply(okJSON(`{"accessToken":"token-1","sessionId":"session-1","expiresIn":3600}`))
+	h.reply(noConnect, okJSON(`{"accessToken":"token-1","sessionId":"session-1","expiresIn":3600}`))
 
 	// 版を渡して自動判定を飛ばす（ここで見たいのはサインインの流れ）
 	out := h.mustRun("profile", "add", "prod", "--base-url", "https://example.com/mt-data-api.cgi", "--api-version", "v7")

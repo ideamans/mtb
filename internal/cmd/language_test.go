@@ -11,7 +11,7 @@ func TestEnglishOutput(t *testing.T) {
 	h := newHarness(t, withLang("en"))
 	out := h.mustRun("auth", "status")
 
-	for _, want := range []string{"Profile: prod", "Endpoint: ", "Session: yes", "Access token: "} {
+	for _, want := range []string{"Profile: prod", "Endpoint: ", "Session: yes", "Sign-in: active"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("出力に %q がありません:\n%s", want, out)
 		}

@@ -21,19 +21,19 @@ func (a *App) newAPICmd() *cobra.Command {
 	var o rawOptions
 	cmd := &cobra.Command{
 		Use:   i18n.T("api <メソッド> <パス>", "api <method> <path>"),
-		Short: i18n.T("任意のエンドポイントを直接叩く", "Call any endpoint directly"),
+		Short: i18n.T("任意のエンドポイントを直接呼び出す", "Call any endpoint directly"),
 		Long: i18n.T(
-			"パスはバージョンより後ろの部分です（先頭のスラッシュはあってもなくても構いません）。\n\n"+
+			"パスはバージョンより後ろの部分です（先頭のスラッシュは省略可能です）。\n\n"+
 				"  mtb api GET /sites/1/entries --query limit=5\n"+
 				"  mtb api POST /sites/1/entries --form 'entry={\"title\":\"新しい記事\"}'\n"+
 				"  mtb api POST /sites/1/assets/upload --file ./photo.jpg --form path=/2026\n\n"+
-				"生成済みのコマンドで足りる操作は、そちらを使ってください（--help に\n"+
-				"パラメータと、公式リファレンスの該当箇所が出ます）。\n\n"+
-				"**プラグインが足したエンドポイントはここか mtb call から叩きます。** 定義には\n"+
-				"載らないのでコマンドは生えませんが（拡張があれば生えます）、\n"+
+				"生成済みのコマンドで対応できる操作は、そちらを使用してください（--help に\n"+
+				"パラメータと、公式リファレンスの該当箇所が表示されます）。\n\n"+
+				"**プラグインが追加したエンドポイントは、このコマンドか mtb call で呼び出します。** 定義には\n"+
+				"含まれないためコマンドは生成されませんが（拡張があれば生成されます）、\n"+
 				"--all・--fields・--set は生成コマンドと同じように使えます。パスを組み立てずに\n"+
-				"エンドポイント ID で呼ぶなら mtb call（パラメータはサーバに聞けます）。\n\n"+
-				"  mtb endpoints list --fields component,verb,route   # 何があるか\n",
+				"エンドポイント ID で呼び出す場合は mtb call（パラメータはサーバに問い合わせられます）。\n\n"+
+				"  mtb endpoints list --fields component,verb,route   # エンドポイントの一覧\n",
 			"The path is the part after the version (a leading slash is optional).\n\n"+
 				"  mtb api GET /sites/1/entries --query limit=5\n"+
 				"  mtb api POST /sites/1/entries --form 'entry={\"title\":\"A new entry\"}'\n"+
@@ -65,20 +65,20 @@ type rawOptions struct {
 
 func (o *rawOptions) addFlags(cmd *cobra.Command) {
 	f := cmd.Flags()
-	f.StringArrayVar(&o.queries, "query", nil, i18n.T("クエリパラメータ（key=value、値の @ファイル名 でファイルから読む、繰り返し可）", "query parameter (key=value; a value of @filename is read from that file; repeatable)"))
-	f.StringArrayVar(&o.forms, "form", nil, i18n.T("本文パラメータ（key=value、値の @ファイル名 でファイルから読む、繰り返し可）", "body parameter (key=value; a value of @filename is read from that file; repeatable)"))
+	f.StringArrayVar(&o.queries, "query", nil, i18n.T("クエリパラメータ（key=value、値の @ファイル名 でファイルから読み込む、繰り返し可）", "query parameter (key=value; a value of @filename is read from that file; repeatable)"))
+	f.StringArrayVar(&o.forms, "form", nil, i18n.T("本文パラメータ（key=value、値の @ファイル名 でファイルから読み込む、繰り返し可）", "body parameter (key=value; a value of @filename is read from that file; repeatable)"))
 	f.StringVar(&o.upload, "file", "", i18n.T("multipart で送るファイル（フィールド名は file）", "file to send as multipart (the field name is file)"))
 	f.BoolVar(&o.noAuth, "no-auth", false, i18n.T("認証ヘッダを付けない（公開エンドポイントの確認用）", "omit the authentication header (for checking public endpoints)"))
 	// 生成コマンドと同じ道具をここでも使えるようにします。プラグインが
 	// 足したエンドポイントこそ、ページ繰りや本体の組み立てが要ります。
 	f.Bool(allFlag, false, i18n.T(
-		"全ページを取得して1つの応答にまとめる（limit と offset は自動で動かします）",
+		"全ページを取得して1つの応答にまとめる（limit と offset は自動で調整します）",
 		"fetch every page and merge them into one response (limit and offset are driven automatically)"))
 	f.String(fieldsFlag, "", i18n.T(
-		"応答から取り出す属性をカンマ区切りで指定（手元で絞ります）",
+		"応答から取り出す属性をカンマ区切りで指定（ローカルで絞り込みます）",
 		"comma-separated fields to keep from the response (filtered locally)"))
 	f.StringArray(setFlag, nil, i18n.T(
-		"本文を項目ごとに組み立てる（<名前>.<項目>=<値>、値の @ファイル名 でファイルから読む、繰り返し可）",
+		"本文を項目ごとに組み立てる（<名前>.<項目>=<値>、値の @ファイル名 でファイルから読み込む、繰り返し可）",
 		"build a body parameter field by field (<name>.<field>=<value>; a value of @filename is read from that file; repeatable)"))
 	f.StringArray(setJSONFlag, nil, i18n.T(
 		"--set と同じだが値を JSON として解釈する（数値・真偽値・入れ子）",

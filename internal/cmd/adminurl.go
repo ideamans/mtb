@@ -53,7 +53,7 @@ var adminKinds = []adminKind{
 	{name: "templates", aliases: []string{"template"}, typ: "template", site: true, listMode: "list_template", label: func() string { return i18n.T("テンプレート", "templates") }},
 	{name: "content-types", aliases: []string{"content-type"}, typ: "content_type", site: true, minAPI: 4, label: func() string { return i18n.T("コンテンツタイプ", "content types") }},
 	{name: "content-data", typ: "content_data", site: true, minAPI: 4, label: func() string {
-		return i18n.T("コンテンツデータ（--content-type-id が要る）", "content data (needs --content-type-id)")
+		return i18n.T("コンテンツデータ（--content-type-id が必要）", "content data (needs --content-type-id)")
 	}},
 	{name: "users", aliases: []string{"user", "authors", "author"}, typ: "author", system: true, label: func() string { return i18n.T("ユーザー", "users") }},
 	{name: "roles", aliases: []string{"role"}, typ: "role", system: true, label: func() string { return i18n.T("ロール", "roles") }},
@@ -94,7 +94,7 @@ func buildAdminURL(admin string, req adminURLRequest) (string, error) {
 		}
 	}
 	if req.id != "" && k.noID {
-		return "", usagef(i18n.T("%s は ID を取りません", "%s takes no ID"), k.name)
+		return "", usagef(i18n.T("%s には ID を指定できません", "%s takes no ID"), k.name)
 	}
 	q := url.Values{}
 	switch {
@@ -132,7 +132,7 @@ func buildAdminURL(admin string, req adminURLRequest) (string, error) {
 		if k.typ == "content_data" {
 			if req.contentTypeID == "" {
 				return "", usagef("%s", i18n.T(
-					"コンテンツデータの画面には --content-type-id が要ります",
+					"コンテンツデータの画面には --content-type-id が必要です",
 					"content data needs --content-type-id"))
 			}
 			q.Set("type", "content_data_"+req.contentTypeID)
@@ -170,15 +170,15 @@ func (a *App) newAdminURLCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     i18n.T("admin-url <種類> [ID]", "admin-url <kind> [ID]"),
 		Aliases: []string{"management-url"},
-		Short:   i18n.T("オブジェクトの管理画面の URL を出す", "Print the admin screen URL of an object"),
+		Short:   i18n.T("オブジェクトの管理画面の URL を表示する", "Print the admin screen URL of an object"),
 		Long: i18n.T(
-			"MT の管理画面で、そのオブジェクトを開く URL を出します。ID を付ければ編集画面、\n"+
-				"省けば一覧です。通信はしません（URL を組み立てるだけ）。\n\n"+
-				"mtb で記事やテンプレートを書き換えたら、この URL を添えて「詳しくは管理画面で」と\n"+
-				"案内すると、利用者が結果をすぐ確かめられます。\n\n"+
+			"MT の管理画面で、そのオブジェクトを開く URL を表示します。ID を指定すると編集画面、\n"+
+				"省略すると一覧画面です。通信はしません（URL を組み立てるだけです）。\n\n"+
+				"mtb で記事やテンプレートを変更したら、この URL を添えて「詳しくは管理画面で」と\n"+
+				"案内すると、利用者が結果をすぐに確認できます。\n\n"+
 				"管理画面の URL はプロファイルの --admin-url（mtb profile set --admin-url）か\n"+
 				"MTB_ADMIN_URL。どちらも無ければ Data API の URL から推測し（mt-data-api.cgi を\n"+
-				"mt.cgi に替える）、推測したことを標準エラーに出します。サイトは --site-id か\n"+
+				"mt.cgi に置き換える）、推測した旨を標準エラーに出力します。サイトは --site-id か\n"+
 				"プロファイルの既定のサイト。\n\n"+
 				"種類:\n"+kinds+"\n\n"+
 				"例:\n"+
@@ -221,11 +221,11 @@ func (a *App) newAdminURLCmd() *cobra.Command {
 			if admin == "" {
 				if admin = config.GuessAdminURL(r.BaseURL); admin == "" {
 					return errors.New(i18n.T(
-						"管理画面の URL が分かりません。mtb profile set --admin-url https://example.com/cgi-bin/mt/mt.cgi で登録してください",
+						"管理画面の URL が不明です。mtb profile set --admin-url https://example.com/cgi-bin/mt/mt.cgi で登録してください",
 						"the admin screen URL is unknown; register it with: mtb profile set --admin-url https://example.com/cgi-bin/mt/mt.cgi"))
 				}
 				fmt.Fprintf(a.env.Err, i18n.T(
-					"注意: 管理画面の URL は Data API の URL から推測しました（%s）。違っていたら mtb profile set --admin-url で登録してください\n",
+					"注意: 管理画面の URL は Data API の URL から推測しました（%s）。異なる場合は mtb profile set --admin-url で登録してください\n",
 					"note: the admin screen URL was guessed from the Data API URL (%s); if it is wrong, register it with mtb profile set --admin-url\n"), admin)
 			}
 			req := adminURLRequest{kind: k, siteID: firstNonEmptyString(siteID, r.SiteID), contentTypeID: contentTypeID}
@@ -244,8 +244,8 @@ func (a *App) newAdminURLCmd() *cobra.Command {
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&siteID, "site-id", "", i18n.T("サイトの ID（省くとプロファイルの既定のサイト）", "site ID (defaults to the profile's default site)"))
-	f.StringVar(&contentTypeID, "content-type-id", "", i18n.T("コンテンツタイプの ID（content-data に要る）", "content type ID (needed for content-data)"))
+	f.StringVar(&siteID, "site-id", "", i18n.T("サイトの ID（省略するとプロファイルの既定のサイト）", "site ID (defaults to the profile's default site)"))
+	f.StringVar(&contentTypeID, "content-type-id", "", i18n.T("コンテンツタイプの ID（content-data で必要）", "content type ID (needed for content-data)"))
 	return cmd
 }
 

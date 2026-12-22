@@ -37,7 +37,7 @@ func New(storage Storage, env Environ) *Store {
 func Open(env Environ, home func() (string, error)) (*Store, error) {
 	dir, err := DefaultDir(env, home)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("設定ディレクトリを決められません: %w", "cannot determine the config directory: %w"), err)
+		return nil, fmt.Errorf(i18n.T("設定ディレクトリを特定できません: %w", "cannot determine the config directory: %w"), err)
 	}
 	return New(NewDirStorage(dir), env), nil
 }
@@ -62,7 +62,7 @@ func (s *Store) Load() (*File, error) {
 		return nil, err
 	}
 	if err := json.Unmarshal(buf, f); err != nil {
-		return nil, fmt.Errorf(i18n.T("%s を読めません: %w", "cannot read %s: %w"), s.ConfigPath(), err)
+		return nil, fmt.Errorf(i18n.T("%s を読み込めません: %w", "cannot read %s: %w"), s.ConfigPath(), err)
 	}
 	if f.Profiles == nil {
 		f.Profiles = map[string]*Profile{}
@@ -86,7 +86,7 @@ func (s *Store) LoadCredentials() (map[string]*Credential, error) {
 		return nil, err
 	}
 	if err := json.Unmarshal(buf, &m); err != nil {
-		return nil, fmt.Errorf(i18n.T("%s を読めません: %w", "cannot read %s: %w"), s.CredentialsPath(), err)
+		return nil, fmt.Errorf(i18n.T("%s を読み込めません: %w", "cannot read %s: %w"), s.CredentialsPath(), err)
 	}
 	return m, nil
 }
@@ -169,7 +169,7 @@ func (s *Store) Resolve(o Overrides) (*Resolved, error) {
 			r.Insecure = p.InsecureSkipVerify
 		case named != "":
 			return nil, fmt.Errorf(i18n.T(
-				"%w: %q。%s を確認するか mtb profile add %s で作ってください",
+				"%w: %q。%s を確認するか mtb profile add %s で作成してください",
 				"%w: %q. Check %s, or create it with: mtb profile add %s"),
 				ErrNoSuchProfile, name, s.ConfigPath(), name)
 		}
@@ -183,7 +183,7 @@ func (s *Store) Resolve(o Overrides) (*Resolved, error) {
 	if env := s.env("MTB_BASE_URL"); r.FromFile && o.BaseURL == "" && env != "" && s.isFromDotEnv("MTB_BASE_URL") &&
 		CanonicalBaseURL(env) != CanonicalBaseURL(r.BaseURL) {
 		return nil, fmt.Errorf(i18n.T(
-			"%w: .env は %s、プロファイル %s は %s です。プロファイルを使うなら .env から MTB_BASE_URL を外し、別の接続先なら mtb profile add で登録して MTB_PROFILE で選んでください",
+			"%w: .env は %s、プロファイル %s は %s です。プロファイルを使う場合は .env から MTB_BASE_URL を削除し、別の接続先なら mtb profile add で登録して MTB_PROFILE で選んでください",
 			"%w: .env has %s, but profile %s points to %s. To use the profile, remove MTB_BASE_URL from .env; for another server, register it with mtb profile add and select it with MTB_PROFILE"),
 			ErrDotEnvBaseURL, env, name, r.BaseURL)
 	}

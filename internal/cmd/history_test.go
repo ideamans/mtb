@@ -114,7 +114,7 @@ func TestAuditLogFailuresAreRecordedAndDoNotBreakCommands(t *testing.T) {
 	h = newHarness(t).reply(okJSON(`{}`))
 	h.logfs.FailAppend = errors.New("disk full")
 	h.mustRun("sites", "entries", "create", "--site-id", "1", "--entry", `{}`)
-	if n := strings.Count(h.errOut.String(), "ログを書けません"); n != 1 {
+	if n := strings.Count(h.errOut.String(), "ログを書き込めません"); n != 1 {
 		t.Errorf("警告は1回だけのはず（%d 回）: %q", n, h.errOut.String())
 	}
 }

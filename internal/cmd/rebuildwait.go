@@ -88,10 +88,10 @@ func (a *App) waitRebuild(ctx context.Context, client *api.Client, req api.Reque
 		}
 		if stalled >= rebuildStallRounds {
 			return resp, &publishError{fmt.Errorf(i18n.T(
-				"再構築が進んでいません（%d 件が残ったままです: %s）。"+
-					"MT は受け付けたことしか返さないので、これは待っても終わりません。"+
-					"対象を保存し直すと同期で再構築されます。"+
-					"ただし値が変わらない更新では再構築されないので、実際に変わる値を送ってください。",
+				"再構築が進んでいません（%d 件が未処理のままです: %s）。"+
+					"MT は受け付けたことしか返さないため、待っても完了しません。"+
+					"対象を保存し直すと同期的に再構築されます。"+
+					"ただし値が変わらない更新では再構築されないため、実際に変更される値を送信してください。",
 				"the rebuild is not progressing (%d entries still queued: %s). "+
 					"MT only reports that it accepted the request, so waiting will not finish this. "+
 					"Saving the objects again rebuilds them synchronously — "+
@@ -114,7 +114,7 @@ func (a *App) waitRebuild(ctx context.Context, client *api.Client, req api.Reque
 		}
 	}
 	return resp, &publishError{fmt.Errorf(i18n.T(
-		"再構築が %d 回呼んでも終わりませんでした",
+		"再構築を %d 回呼び出しても完了しませんでした",
 		"the rebuild did not finish after %d rounds"), rebuildMaxRounds)}
 }
 

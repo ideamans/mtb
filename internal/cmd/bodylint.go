@@ -51,7 +51,7 @@ func bodyWarnings(method, flag, payload string) []string {
 	case "content-data":
 		if has("identifier") && !has("basename") {
 			out = append(out, i18n.T(
-				"--content-data に identifier があり basename がありません。URL の最後の段は basename です（無いと 40 桁の英数字になります）",
+				"--content-data に identifier があり basename がありません。URL の末尾は basename です（指定しないと 40 桁の英数字になります）",
 				"--content-data has identifier but no basename. The last segment of the URL is basename (without it MT makes a 40-character string)"))
 		}
 	case "content-field":
@@ -65,7 +65,7 @@ func bodyWarnings(method, flag, payload string) []string {
 			sort.Strings(keys)
 			if len(keys) > 0 {
 				out = append(out, fmt.Sprintf(i18n.T(
-					"--content-field の options に真偽値があります（%s）。MT は壊れた形で保存し、コンテンツタイプごと 500 で読めなくなります。真偽値は options に入れないでください",
+					"--content-field の options に真偽値があります（%s）。MT は不正な形式で保存し、コンテンツタイプ全体が 500 エラーで読めなくなります。真偽値は options に含めないでください",
 					"--content-field has booleans in options (%s). MT saves them in a broken form and the whole content type then answers 500. Leave booleans out of options"),
 					strings.Join(keys, ", ")))
 			}
@@ -74,7 +74,7 @@ func bodyWarnings(method, flag, payload string) []string {
 		if v, ok := obj["contentType"]; ok {
 			if _, isObj := v.(map[string]any); !isObj && v != nil {
 				out = append(out, i18n.T(
-					`--template の contentType はオブジェクトで渡します（{"id":N}）。文字列や数値だと 500 になります`,
+					`--template の contentType はオブジェクトで渡します（{"id":N}）。文字列や数値だと 500 エラーになります`,
 					`--template takes contentType as an object ({"id":N}). A string or a number gets a 500`))
 			}
 		}
@@ -94,7 +94,7 @@ func bodyWarnings(method, flag, payload string) []string {
 			}
 			if len(bad) > 0 {
 				out = append(out, fmt.Sprintf(i18n.T(
-					"--role の権限 %s は MT が黙って捨てます。コンテンツタイプごとの権限は create_content_data:<UUID>・publish_content_data:<UUID>・edit_all_content_data:<UUID>・manage_content_data:<UUID> の形です。作ったら roles get で読み戻してください",
+					"--role の権限 %s は MT が警告なしに破棄します。コンテンツタイプごとの権限は create_content_data:<UUID>・publish_content_data:<UUID>・edit_all_content_data:<UUID>・manage_content_data:<UUID> の形です。作成後は roles get で確認してください",
 					"--role permission %s is silently dropped by MT. Per-content-type permissions look like create_content_data:<UUID>, publish_content_data:<UUID>, edit_all_content_data:<UUID> or manage_content_data:<UUID>. Read the role back with roles get"),
 					strings.Join(bad, ", ")))
 			}

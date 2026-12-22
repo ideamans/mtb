@@ -97,7 +97,7 @@ func TestExtensionNotFoundPointsAtTheMTPlugin(t *testing.T) {
 	if err == nil {
 		t.Fatal("404 なのに成功しました")
 	}
-	if !strings.Contains(err.Error(), "EntryAuthor 0.1.0 プラグインが入っていない") || !strings.Contains(err.Error(), "mtb extensions check entry-author") {
+	if !strings.Contains(err.Error(), "EntryAuthor 0.1.0 プラグインが導入されていない") || !strings.Contains(err.Error(), "mtb extensions check entry-author") {
 		t.Errorf("MT プラグインの助言がありません: %v", err)
 	}
 	if code := ExitCode(err); code != ExitNotFound {
@@ -137,10 +137,10 @@ func TestExtensionThatCollidesIsNotLoadedAtAll(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t, withExtensionFiles("/src/ext", testExtManifest, specJSON)).loadExtension("/src/ext", extension.SourceInstalled)
 			h.mustRun("extensions", "list")
-			if !strings.Contains(h.errOut.String(), "ぶつかる") {
+			if !strings.Contains(h.errOut.String(), "競合する") {
 				t.Errorf("警告が出ていません: %q", h.errOut.String())
 			}
-			if !strings.Contains(h.out.String(), "読み込めない") {
+			if !strings.Contains(h.out.String(), "読み込めません") {
 				t.Errorf("一覧に読み込めないと出ていません:\n%s", h.out.String())
 			}
 			// 一部だけ入ってはいけない（ぶつからなかったコマンドも足さない）

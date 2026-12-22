@@ -8,10 +8,10 @@ cobra のコマンド定義から `go generate ./...` で生成しています�
 
 | flag | type | default | description |
 | --- | --- | --- | --- |
-| `--audit-note` | string | — | 何の作業かの説明を X-MTB-Audit-Note ヘッダで送る（サーバが監査ログを取っていれば一緒に残る。既定は MTB_AUDIT_NOTE） |
+| `--audit-note` | string | — | 作業内容の説明を X-MTB-Audit-Note ヘッダで送信する（サーバが監査ログを記録していれば併せて残る。既定は MTB_AUDIT_NOTE） |
 | `--base-url` | string | — | mt-data-api.cgi までの URL（プロファイルより優先） |
-| `--client-id` | string | — | 認証時に名乗る clientId（既定 mtb） |
-| `--compact` | bool | `false` | JSON を1行で出す |
+| `--client-id` | string | — | 認証時に送信する clientId（既定 mtb） |
+| `--compact` | bool | `false` | JSON を1行で出力する |
 | `--dry-run` | bool | `false` | 送信せずに、送るはずだった内容を表示する |
 | `--extract` | string | — | 応答から1つの項目だけを生の値で取り出す（text、items.0.name のように辿れます） |
 | `--format` | string | `auto` | 出力形式 auto\|json\|raw |
@@ -21,11 +21,11 @@ cobra のコマンド定義から `go generate ./...` で生成しています�
 | `--out` | string | — | 応答をファイルに書き出す |
 | `--profile` | string | — | 使うプロファイル名（既定は config.json の current） |
 | `--timeout` | duration | `1m0s` | 1リクエストのタイムアウト |
-| `-v`, `--verbose` | bool | `false` | 送受信の要約を標準エラーに出す |
-| `--verify-publish` | bool | `false` | 保存できたかだけでなく、静的ファイルを書き出せたかまで MT のログで確かめる（失敗なら終了コード 8） |
+| `-v`, `--verbose` | bool | `false` | 送受信の要約を標準エラーに出力する |
+| `--verify-publish` | bool | `false` | 保存の成否だけでなく、静的ファイルの書き出しの成否まで MT のログで確認する（失敗した場合は終了コード 8） |
 | `-y`, `--yes` | bool | `false` | 破壊的な操作の確認を省く |
-- `mtb admin-url <種類> [ID]` `[--content-type-id --site-id]` — オブジェクトの管理画面の URL を出す
-- `mtb api <メソッド> <パス>` `[--all --fields --file --form --no-auth --query --set --set-json]` — 任意のエンドポイントを直接叩く
+- `mtb admin-url <種類> [ID]` `[--content-type-id --site-id]` — オブジェクトの管理画面の URL を表示する
+- `mtb api <メソッド> <パス>` `[--all --fields --file --form --no-auth --query --set --set-json]` — 任意のエンドポイントを直接呼び出す
 
 ## `mtb assets`
 
@@ -37,12 +37,12 @@ Assets
 
 認証（サインイン・状態確認・サインアウト）
 
-- `mtb auth login` `[--no-remember --password --password-stdin --username]` — ユーザー名とパスワードでサインインする
+- `mtb auth login` `[--browser --callback-url --code --no-browser --no-remember --password --password-stdin --state --username]` — ユーザー名とパスワードでサインインする
 - `mtb auth logout` — サインアウトしてセッションを無効にする
-- `mtb auth refresh` — アクセストークンを取り直す
-- `mtb auth status` — いまの接続先と認証状態を表示する
-- `mtb call <エンドポイントID> [パスの値...]` `[--all --describe --fields --file --form --no-auth --path --query --set --set-json]` — エンドポイント ID で任意のエンドポイントを呼ぶ（拡張の無いプラグイン向け）
-- `mtb dump` `[--asset-hash --dir --sites]` — MT の中身をディレクトリに YAML で書き出す（差分を取るため）
+- `mtb auth refresh` — アクセストークンを再取得する
+- `mtb auth status` — 現在の接続先と認証状態を表示する
+- `mtb call <エンドポイントID> [パスの値...]` `[--all --describe --fields --file --form --no-auth --path --query --set --set-json]` — エンドポイント ID で任意のエンドポイントを呼び出す（拡張の無いプラグイン向け）
+- `mtb dump` `[--asset-hash --dir --sites]` — MT の内容をディレクトリに YAML で書き出す（差分比較用）
 
 ## `mtb endpoints`
 
@@ -52,25 +52,25 @@ Endpoints
 
 ## `mtb extensions`
 
-mtb の拡張（MT プラグインが足したエンドポイントのコマンド）の管理
+mtb の拡張（MT プラグインが追加したエンドポイントのコマンド）の管理
 
 
 ### `mtb extensions catalog`
 
-拡張のカタログ（入れられる拡張の一覧の置き場）を管理する
+拡張のカタログ（導入できる拡張の一覧）を管理する
 
-- `mtb extensions catalog add <git-url|owner/repo>[@ref]` — カタログを足す
-- `mtb extensions catalog list` — 登録したカタログの一覧
-- `mtb extensions catalog remove <name>` — カタログを外す（入れた拡張はそのまま）
-- `mtb extensions catalog update [name]` — カタログを取り直す（名前を省くと全部）
-- `mtb extensions check [name]` — 拡張が要るエンドポイントが MT にあるか確かめる
-- `mtb extensions install <name|git-url|directory>` `[--force]` — 拡張を入れる（カタログの名前・Git の URL・手元のディレクトリ）
+- `mtb extensions catalog add <git-url|owner/repo>[@ref]` — カタログを追加する
+- `mtb extensions catalog list` — 登録済みのカタログの一覧
+- `mtb extensions catalog remove <name>` — カタログを削除する（導入済みの拡張はそのまま）
+- `mtb extensions catalog update [name]` — カタログを再取得する（名前を省略するとすべて）
+- `mtb extensions check [name]` — 拡張が必要とするエンドポイントが MT にあるか確認する
+- `mtb extensions install <name|git-url|directory>` `[--force]` — 拡張をインストールする（カタログの名前・Git の URL・ローカルのディレクトリ）
 - `mtb extensions list` — 拡張の一覧
-- `mtb extensions search [words]` `[--json]` — カタログから入れられる拡張を探す
-- `mtb extensions show <name>` — 拡張の中身（コマンド・要る MT プラグイン・Claude Code のプラグイン）
-- `mtb extensions uninstall <name>` — 拡張を外す
-- `mtb extensions update [name]` `[--all]` — 入れた拡張を新しくする
-- `mtb extensions validate <directory>` `[--strict]` — 拡張のディレクトリを検査する（入れはしない）
+- `mtb extensions search [words]` `[--json]` — カタログから導入できる拡張を検索する
+- `mtb extensions show <name>` — 拡張の詳細を表示する（コマンド・必要な MT プラグイン・Claude Code のプラグイン）
+- `mtb extensions uninstall <name>` — 拡張をアンインストールする
+- `mtb extensions update [name]` `[--all]` — 導入済みの拡張を更新する
+- `mtb extensions validate <directory>` `[--strict]` — 拡張のディレクトリを検査する（インストールはしない）
 
 ## `mtb groups`
 
@@ -102,25 +102,25 @@ Permissions
 
 ## `mtb history`
 
-この mtb が送った Data API の呼び出しを見る（ローカルの監査ログ）
+この mtb が送信した Data API の呼び出しを表示する（ローカルの監査ログ）
 
 - `mtb history list` `[--count --file --grep --limit --method --note --path --run --since --status --until --writes]` — 監査ログの一覧（新しいものが下）
-- `mtb history path` — 監査ログの置き場を表示する
+- `mtb history path` — 監査ログの保存場所を表示する
 
 ## `mtb license`
 
-有料の拡張（mtb-pro など）のライセンスを有効にする・確かめる
+有料の拡張（mtb-pro など）のライセンスを有効化・確認する
 
 - `mtb license activate` `[--no-browser --product]` — この端末でライセンスを有効にする（ブラウザでサインイン）
-- `mtb license deactivate` — この端末のトークンを消す
-- `mtb license set <token|->` — トークンを直に置く（- なら標準入力から。CI 用のトークンなど）
-- `mtb license status` `[--json]` — ライセンスの状態（アドレス・製品・期限）を見る
+- `mtb license deactivate` — この端末のトークンを削除する
+- `mtb license set <token|->` — トークンを直接保存する（- なら標準入力から。CI 用のトークンなど）
+- `mtb license status` `[--json]` — ライセンスの状態（アドレス・製品・期限）を表示する
 
 ## `mtb logs`
 
-mtb の動作ログを見る（接続の失敗・送り直し・終了コード）
+mtb の動作ログを表示する（接続の失敗・再送・終了コード）
 
-- `mtb logs path` — 動作ログの置き場を表示する
+- `mtb logs path` — 動作ログの保存場所を表示する
 - `mtb openapi` `[--fields --form --query]` — Retrieve OpenAPI schema
 
 ## `mtb permissions`
@@ -144,9 +144,9 @@ Plugins
 
 - `mtb profile add <名前>` `[--admin-url --api-version --site-id --use --username]` — プロファイルを追加する
 - `mtb profile list` — プロファイルの一覧
-- `mtb profile remove <名前>` — プロファイルと、その認証情報を消す
-- `mtb profile set` `[--admin-url --api-version --site-id --username]` — いまのプロファイルの設定を変える
-- `mtb profile show` — いま使う接続先の解決結果を表示する
+- `mtb profile remove <名前>` — プロファイルとその認証情報を削除する
+- `mtb profile set` `[--admin-url --api-version --site-id --username]` — 現在のプロファイルの設定を変更する
+- `mtb profile show` — 現在使用される接続先の設定を表示する
 - `mtb profile use <名前>` — 既定のプロファイルを切り替える
 
 ## `mtb publish`
@@ -629,7 +629,7 @@ Templates
 - `mtb sites templates preview [site-id] [template-id]` `[--fields --form --query --raw --set --set-json --site-id --template --template-id]` — Make a preview for a template
 - `mtb sites templates publish [site-id] [template-id]` `[--fields --form --query --site-id --template-id]` — Publish a template
 - `mtb sites templates pull <サイトID>` `[--dir]` — テンプレートをディレクトリに書き出す
-- `mtb sites templates push <サイトID>` `[--dir]` — ディレクトリのテンプレートを MT に戻す
+- `mtb sites templates push <サイトID>` `[--dir]` — ディレクトリのテンプレートを MT に反映する
 - `mtb sites templates refresh [site-id] [template-id]` `[--fields --form --query --site-id --template-id]` — Reset template text to theme default or tempalte_set default
 
 #### `mtb sites templates templatemaps`
@@ -694,7 +694,7 @@ Themes
 - `mtb themes delete [theme-id]` `[--fields --form --query --theme-id]` — Uninstall a specified theme from the MT
 - `mtb themes get [theme-id]` `[--fields --form --query --theme-id]` — Retrieve a single theme by its ID
 - `mtb themes list` `[--fields --form --query]` — Retrieve a list of themes
-- `mtb upgrade` `[--check]` — mtb を最新版に入れ替える（GitHub のリリースから）
+- `mtb upgrade` `[--check]` — mtb を最新版に更新する（GitHub のリリースから）
 
 ## `mtb users`
 
@@ -730,4 +730,4 @@ Sites
 - `mtb users synchronize` `[--fields --form --query]` — Synchronize users
 - `mtb users unlock [user-id]` `[--fields --form --query --user-id]` — Unlock user account
 - `mtb users update [user-id]` `[--fields --form --query --set --set-json --user --user-id]` — Update user data
-- `mtb version` `[--json]` — mtb と入っている拡張の版（有料の拡張はライセンスの状態も）
+- `mtb version` `[--json]` — mtb と導入済みの拡張のバージョンを表示する（有料の拡張はライセンスの状態も）

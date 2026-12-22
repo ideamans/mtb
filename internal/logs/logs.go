@@ -106,7 +106,7 @@ func (l *Logs) Append(k Kind, line []byte) error {
 func (l *Logs) ensureIgnore() {
 	name := filepath.Join(l.Dir, ignoreName)
 	if _, err := l.FS.ReadFile(name); errors.Is(err, fs.ErrNotExist) {
-		_ = l.FS.WriteFile(name, []byte("# mtb のログ（mtb history / mtb logs）。git に入れない\n*\n"))
+		_ = l.FS.WriteFile(name, []byte("# mtb のログ（mtb history / mtb logs）。git の管理対象外\n*\n"))
 	}
 }
 

@@ -75,16 +75,16 @@ func (f *fileAuditor) Record(r api.AuditRecord) {
 func (a *App) newHistoryCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "history",
-		Short: i18n.T("この mtb が送った Data API の呼び出しを見る（ローカルの監査ログ）", "Show the Data API calls this mtb has sent (the local audit log)"),
+		Short: i18n.T("この mtb が送信した Data API の呼び出しを表示する（ローカルの監査ログ）", "Show the Data API calls this mtb has sent (the local audit log)"),
 		Long: i18n.T(
-			"mtb は送った Data API の呼び出しを手元の監査ログ（JSON Lines）に1行ずつ残します。\n"+
-				"既定は書き込み（GET 以外）だけで、MTB_AUDIT_READS=1 なら読み取りも残します。\n"+
-				"置き場は設定ディレクトリの logs/audit/<日付>.jsonl です（MTB_LOG_DIR で logs/ ごと移せます。MTB_AUDIT_LOG=off で残さない）。\n"+
-				"2日以上前のファイルは gzip で圧縮し、30日より前のものは自動で消します。\n"+
-				"各行の run は実行の ID で、mtb logs --run で同じ実行の接続の様子を追えます。\n"+
-				"パスワード・トークン・セッションの値は伏せ、長い値は切り詰めて SHA-256 を添えます。\n\n"+
-				"これは「この端末の mtb が送ったもの」だけです。チーム全員の操作をサーバ側に残すのは\n"+
-				"MtbPro（mtb-pro 拡張の audit-logs で読む）の役目です。",
+			"mtb は送信した Data API の呼び出しをローカルの監査ログ（JSON Lines）に1行ずつ記録します。\n"+
+				"既定は書き込み（GET 以外）だけで、MTB_AUDIT_READS=1 の場合は読み取りも記録します。\n"+
+				"保存場所は設定ディレクトリの logs/audit/<日付>.jsonl です（MTB_LOG_DIR で logs/ ごと移動できます。MTB_AUDIT_LOG=off で記録しない）。\n"+
+				"2日以上前のファイルは gzip で圧縮し、30日より前のものは自動で削除します。\n"+
+				"各行の run は実行の ID で、mtb logs --run で同じ実行の接続状況を追跡できます。\n"+
+				"パスワード・トークン・セッションの値はマスクし、長い値は切り詰めて SHA-256 を付記します。\n\n"+
+				"記録されるのは「この端末の mtb が送信したもの」だけです。チーム全員の操作をサーバ側に記録するのは\n"+
+				"MtbPro（mtb-pro 拡張の audit-logs で参照）の役割です。",
 			"mtb records each Data API call it sends in a local audit log (JSON Lines).\n"+
 				"By default only writes (anything but GET) are kept; set MTB_AUDIT_READS=1 to keep reads too.\n"+
 				"It lives in logs/audit/<date>.jsonl under the config directory (move logs/ with MTB_LOG_DIR; MTB_AUDIT_LOG=off disables it).\n"+
@@ -135,14 +135,14 @@ func (a *App) newHistoryListCmd() *cobra.Command {
 	fl := cmd.Flags()
 	fl.StringVar(&f.since, "since", "", i18n.T("この時刻以降（2026-11-23、RFC 3339、または 24h・7d のような長さ）", "from this time (2026-11-23, RFC 3339, or a duration like 24h or 7d)"))
 	fl.StringVar(&f.until, "until", "", i18n.T("この時刻より前（--since と同じ書式）", "before this time (same formats as --since)"))
-	fl.StringVar(&f.method, "method", "", i18n.T("メソッドで絞る（POST,PUT のように複数可）", "filter by method (several allowed, like POST,PUT)"))
-	fl.StringVar(&f.path, "path", "", i18n.T("パスに含まれる文字列で絞る", "filter by a substring of the path"))
-	fl.StringVar(&f.status, "status", "", i18n.T("ステータスで絞る（200、4xx、error＝400以上か送れなかったもの）", "filter by status (200, 4xx, or error = 400 and above or not sent)"))
-	fl.StringVar(&f.note, "note", "", i18n.T("作業の説明（--audit-note）に含まれる文字列で絞る", "filter by a substring of the work description (--audit-note)"))
-	fl.BoolVar(&f.writes, "writes", false, i18n.T("書き込みだけ（読み取りを残している場合）", "writes only (when reads are being kept)"))
-	fl.IntVar(&f.limit, "limit", 50, i18n.T("新しい方から何件出すか（0 で全部）", "how many of the newest to show (0 for all)"))
-	fl.StringVar(&f.file, "file", "", i18n.T("読むファイル（.jsonl か .jsonl.gz。既定は logs/audit/ の全部）", "file to read (.jsonl or .jsonl.gz; default: everything under logs/audit/)"))
-	fl.StringVar(&f.run, "run", "", i18n.T("1回の実行の ID で絞る（mtb logs --run と同じ ID）", "filter by the ID of one run (the same ID as mtb logs --run)"))
+	fl.StringVar(&f.method, "method", "", i18n.T("メソッドで絞り込む（POST,PUT のように複数可）", "filter by method (several allowed, like POST,PUT)"))
+	fl.StringVar(&f.path, "path", "", i18n.T("パスに含まれる文字列で絞り込む", "filter by a substring of the path"))
+	fl.StringVar(&f.status, "status", "", i18n.T("ステータスで絞り込む（200、4xx、error＝400以上か送信できなかったもの）", "filter by status (200, 4xx, or error = 400 and above or not sent)"))
+	fl.StringVar(&f.note, "note", "", i18n.T("作業の説明（--audit-note）に含まれる文字列で絞り込む", "filter by a substring of the work description (--audit-note)"))
+	fl.BoolVar(&f.writes, "writes", false, i18n.T("書き込みだけ（読み取りも記録している場合）", "writes only (when reads are being kept)"))
+	fl.IntVar(&f.limit, "limit", 50, i18n.T("新しいものから表示する件数（0 ですべて）", "how many of the newest to show (0 for all)"))
+	fl.StringVar(&f.file, "file", "", i18n.T("読み込むファイル（.jsonl か .jsonl.gz。既定は logs/audit/ のすべて）", "file to read (.jsonl or .jsonl.gz; default: everything under logs/audit/)"))
+	fl.StringVar(&f.run, "run", "", i18n.T("1回の実行の ID で絞り込む（mtb logs --run と同じ ID）", "filter by the ID of one run (the same ID as mtb logs --run)"))
 	fl.StringArrayVar(&f.grep, "grep", nil, grepHelp())
 	fl.BoolVar(&f.count, "count", false, countHelp())
 	// --profile（全体のフラグ）は、そのプロファイルで送った呼び出しだけに絞る
@@ -152,11 +152,11 @@ func (a *App) newHistoryListCmd() *cobra.Command {
 func (a *App) newHistoryPathCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "path",
-		Short: i18n.T("監査ログの置き場を表示する", "Print where the audit log is kept"),
+		Short: i18n.T("監査ログの保存場所を表示する", "Print where the audit log is kept"),
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !a.auditOn() {
-				fmt.Fprintln(a.env.Err, i18n.T("監査ログは残していません（MTB_AUDIT_LOG=off）", "the audit log is off (MTB_AUDIT_LOG=off)"))
+				fmt.Fprintln(a.env.Err, i18n.T("監査ログは記録していません（MTB_AUDIT_LOG=off）", "the audit log is off (MTB_AUDIT_LOG=off)"))
 				return nil
 			}
 			fmt.Fprintln(a.env.Out, a.logStore().KindDir(logs.Audit))
@@ -319,5 +319,5 @@ func parseHistoryTime(s string, now time.Time) (time.Time, error) {
 	if t, err := time.ParseInLocation("2006-01-02", s, time.Local); err == nil {
 		return t, nil
 	}
-	return time.Time{}, errors.New(i18n.T("時刻を読めません（2026-11-23、RFC 3339、24h・7d のどれか）", "cannot read the time (use 2026-11-23, RFC 3339, or 24h / 7d)"))
+	return time.Time{}, errors.New(i18n.T("時刻を解釈できません（2026-11-23、RFC 3339、24h・7d のいずれかで指定してください）", "cannot read the time (use 2026-11-23, RFC 3339, or 24h / 7d)"))
 }

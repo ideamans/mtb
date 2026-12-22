@@ -35,18 +35,18 @@ func (a *App) newCallCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   i18n.T("call <エンドポイントID> [パスの値...]", "call <endpoint-id> [path-values...]"),
-		Short: i18n.T("エンドポイント ID で任意のエンドポイントを呼ぶ（拡張の無いプラグイン向け）", "Call any endpoint by its endpoint ID (for plugins without an extension)"),
+		Short: i18n.T("エンドポイント ID で任意のエンドポイントを呼び出す（拡張の無いプラグイン向け）", "Call any endpoint by its endpoint ID (for plugins without an extension)"),
 		Long: i18n.T(
-			"MT のプラグインが足したエンドポイントを、mtb の拡張が無くても呼びます。\n"+
-				"経路とメソッドはサーバの /endpoints から引き、:site_id などのパスの値は\n"+
-				"位置引数（経路に出てくる順）か --path 名前=値 で埋めます。\n\n"+
-				"  mtb endpoints list --fields id,verb,route,component   # ID を調べる\n"+
-				"  mtb call update_entry_author --describe                # パラメータをサーバに聞く\n"+
+			"MT のプラグインが追加したエンドポイントを、mtb の拡張が無くても呼び出します。\n"+
+				"経路とメソッドはサーバの /endpoints から取得し、:site_id などのパスの値は\n"+
+				"位置引数（経路に現れる順）か --path 名前=値 で指定します。\n\n"+
+				"  mtb endpoints list --fields id,verb,route,component   # ID を確認する\n"+
+				"  mtb call update_entry_author --describe                # パラメータをサーバに問い合わせる\n"+
 				"  mtb call update_entry_author 1 42 --form authorName=editor\n"+
 				"  mtb call list_comments 1 --query limit=5 --all\n\n"+
 				"本文・クエリ・ファイルの渡し方と --all・--fields・--set は mtb api と同じです。\n"+
-				"--dry-run でも経路を引くためにサーバへ1回問い合わせます。\n"+
-				"そのプラグインの拡張があるなら、そちらのコマンドを使ってください。",
+				"--dry-run でも経路を取得するためにサーバへ1回問い合わせます。\n"+
+				"そのプラグインの拡張がある場合は、そちらのコマンドを使用してください。",
 			"Calls an endpoint an MT plugin added, even without an mtb extension for it.\n"+
 				"The route and method come from the server's /endpoints; path values such as\n"+
 				":site_id are filled from the positional arguments (in route order) or --path name=value.\n\n"+
@@ -70,7 +70,7 @@ func (a *App) newCallCmd() *cobra.Command {
 			for _, p := range paths {
 				k, v, ok := strings.Cut(p, "=")
 				if !ok || k == "" {
-					return usagef(i18n.T("--path は 名前=値 の形で書いてください: %s", "--path must be name=value: %s"), p)
+					return usagef(i18n.T("--path は 名前=値 の形式で指定してください: %s", "--path must be name=value: %s"), p)
 				}
 				named[strings.TrimPrefix(k, ":")] = v
 			}
@@ -83,8 +83,8 @@ func (a *App) newCallCmd() *cobra.Command {
 	}
 	o.addFlags(cmd)
 	f := cmd.Flags()
-	f.StringArrayVar(&paths, "path", nil, i18n.T("パスの値を名前で渡す（site_id=1、繰り返し可。位置引数より優先）", "pass a path value by name (site_id=1; repeatable; beats the positional arguments)"))
-	f.BoolVar(&describe, "describe", false, i18n.T("呼ばずに、サーバの定義からパラメータを表示する", "do not call; show the parameters from the server's definition"))
+	f.StringArrayVar(&paths, "path", nil, i18n.T("パスの値を名前で指定する（site_id=1、繰り返し可。位置引数より優先）", "pass a path value by name (site_id=1; repeatable; beats the positional arguments)"))
+	f.BoolVar(&describe, "describe", false, i18n.T("呼び出さずに、サーバの定義からパラメータを表示する", "do not call; show the parameters from the server's definition"))
 	return cmd
 }
 
@@ -132,7 +132,7 @@ func (a *App) lookupEndpoint(ctx context.Context, id string) (*serverEndpoint, e
 		sort.Strings(similar)
 		similar = uniqueStrings(similar)
 		msg := fmt.Sprintf(i18n.T(
-			"エンドポイント %s はこの MT にありません（mtb endpoints list --fields id,verb,route で一覧できます）",
+			"エンドポイント %s はこの MT にありません（mtb endpoints list --fields id,verb,route で一覧を表示できます）",
 			"this MT has no endpoint %s (list them with: mtb endpoints list --fields id,verb,route)"), id)
 		if len(similar) > 0 {
 			if len(similar) > 8 {
@@ -146,7 +146,7 @@ func (a *App) lookupEndpoint(ctx context.Context, id string) (*serverEndpoint, e
 	for _, h := range hits[1:] {
 		if h.Verb != hits[0].Verb || h.Route != hits[0].Route {
 			return nil, &usageError{fmt.Errorf(i18n.T(
-				"エンドポイント %s は複数あり、どれを呼ぶか決められません（%s %s と %s %s）。mtb api でパスを指定してください",
+				"エンドポイント %s は複数あり、呼び出す対象を特定できません（%s %s と %s %s）。mtb api でパスを指定してください",
 				"endpoint %s is ambiguous (%s %s and %s %s); call it with mtb api and the path"),
 				id, hits[0].Verb, hits[0].Route, h.Verb, h.Route)}
 		}
@@ -167,7 +167,7 @@ func (a *App) serverEndpoints(ctx context.Context) ([]*serverEndpoint, error) {
 		Items []*serverEndpoint `json:"items"`
 	}
 	if err := json.Unmarshal(resp.Body, &body); err != nil {
-		return nil, fmt.Errorf(i18n.T("/endpoints の応答を読めません: %w", "cannot read the /endpoints response: %w"), err)
+		return nil, fmt.Errorf(i18n.T("/endpoints の応答を読み込めません: %w", "cannot read the /endpoints response: %w"), err)
 	}
 	return body.Items, nil
 }
@@ -193,7 +193,7 @@ func (a *App) fillRoute(ep *serverEndpoint, positional []string, named map[strin
 	}
 	if next < len(positional) {
 		return "", usagef(i18n.T(
-			"パスの値が多すぎます（%s が取るのは %d 個）",
+			"パスの値が多すぎます（%s が受け取るのは %d 個）",
 			"too many path values (%s takes %d)"), ep.Route, len(vars))
 	}
 	for name := range named {
@@ -217,7 +217,7 @@ func (a *App) fillRoute(ep *serverEndpoint, positional []string, named map[strin
 	}
 	if len(missing) > 0 {
 		return "", usagef(i18n.T(
-			"経路 %s のパスの値が足りません: %s（位置引数か --path 名前=値 で渡してください）",
+			"経路 %s のパスの値が足りません: %s（位置引数か --path 名前=値 で指定してください）",
 			"the route %s needs path values: %s (give them positionally or with --path name=value)"),
 			ep.Route, strings.Join(missing, ", "))
 	}
@@ -266,12 +266,12 @@ func (a *App) describeEndpoint(ctx context.Context, ep *serverEndpoint) error {
 		} `json:"paths"`
 	}
 	if err := json.Unmarshal(resp.Body, &doc); err != nil {
-		return fmt.Errorf(i18n.T("サーバの OpenAPI 定義を読めません: %w", "cannot read the server's OpenAPI definition: %w"), err)
+		return fmt.Errorf(i18n.T("サーバの OpenAPI 定義を読み込めません: %w", "cannot read the server's OpenAPI definition: %w"), err)
 	}
 	op, ok := doc.Paths[routeVar.ReplaceAllString(ep.Route, "{$1}")][strings.ToLower(ep.Verb)]
 	if !ok {
 		fmt.Fprintln(out, "\n"+i18n.T(
-			"サーバの定義にこのエンドポイントの説明がありません（プラグインが openapi_handler を持っていない）。",
+			"サーバの定義にこのエンドポイントの説明がありません（プラグインが openapi_handler を備えていません）。",
 			"The server's definition does not describe this endpoint (the plugin has no openapi_handler)."))
 		return nil
 	}

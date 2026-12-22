@@ -25,7 +25,7 @@ import (
 // plugins/mtb/.claude-plugin/plugin.json の version と
 // 一致していることをテストが、git タグと一致していることをリリース
 // ワークフローが検査します。
-const PluginVersion = "1.0.1"
+const PluginVersion = "1.1.0"
 
 // Version はビルド時に -ldflags で上書きされるバージョン文字列です。
 var Version = PluginVersion
@@ -90,16 +90,16 @@ func New(env *Env, args ...string) *App {
 
 	a.root = &cobra.Command{
 		Use:   "mtb",
-		Short: i18n.T("Movable Type でサイトを組み立てる CLI", "A CLI for building Movable Type sites"),
+		Short: i18n.T("Movable Type でサイトを構築する CLI", "A CLI for building Movable Type sites"),
 		Long: i18n.T(
-			"Movable Type のサイトを、コマンドラインから組み立てます。\n"+
-				"接続先はプロファイルで切り替え、認証は mtb auth login で済ませます。\n\n"+
-				"リソース操作のコマンドは Data API (v7) の公式定義から作られているので、\n"+
+			"Movable Type のサイトを、コマンドラインから構築します。\n"+
+				"接続先はプロファイルで切り替え、認証は mtb auth login で行います。\n\n"+
+				"リソース操作のコマンドは Data API (v7) の公式定義から生成されているため、\n"+
 				"リファレンスのパスとコマンド名が1対1で対応します。それに加えて、\n"+
-				"API に無い「まとめて送る・組み立てる・取り出す」を mtb が受け持ちます\n"+
+				"API に無い「一括送信・組み立て・抽出」を mtb が担います\n"+
 				"（--dir・--set・--extract・templates pull/push など）。\n\n"+
-				"Data API の版はプロファイルに紐づきます。古い MT（v1〜v6）は\n"+
-				"mtb profile add/set --api-version で版を決め、その版に無い操作は送る前に止めます。",
+				"Data API のバージョンはプロファイルに紐づきます。古い MT（v1〜v6）では\n"+
+				"mtb profile add/set --api-version でバージョンを指定し、そのバージョンに無い操作は送信前に中止します。",
 			"Build Movable Type sites from the command line.\n"+
 				"Switch between servers with profiles; sign in once with mtb auth login.\n\n"+
 				"The resource commands are generated from the official Data API (v7) definition,\n"+
@@ -124,9 +124,9 @@ func New(env *Env, args ...string) *App {
 	f := a.root.PersistentFlags()
 	f.StringVar(&a.g.profile, "profile", "", i18n.T("使うプロファイル名（既定は config.json の current）", "profile to use (defaults to the current profile in config.json)"))
 	f.StringVar(&a.g.baseURL, "base-url", "", i18n.T("mt-data-api.cgi までの URL（プロファイルより優先）", "URL up to mt-data-api.cgi (overrides the profile)"))
-	f.StringVar(&a.g.clientID, "client-id", "", i18n.T("認証時に名乗る clientId（既定 "+config.DefaultClientID+"）", "clientId to present when signing in (default "+config.DefaultClientID+")"))
+	f.StringVar(&a.g.clientID, "client-id", "", i18n.T("認証時に送信する clientId（既定 "+config.DefaultClientID+"）", "clientId to present when signing in (default "+config.DefaultClientID+")"))
 	f.StringVar(&a.g.format, "format", "auto", i18n.T("出力形式 auto|json|raw", "output format: auto|json|raw"))
-	f.BoolVar(&a.g.compact, "compact", false, i18n.T("JSON を1行で出す", "print JSON on one line"))
+	f.BoolVar(&a.g.compact, "compact", false, i18n.T("JSON を1行で出力する", "print JSON on one line"))
 	f.StringVar(&a.g.outFile, "out", "", i18n.T("応答をファイルに書き出す", "write the response to a file"))
 	f.StringVar(&a.g.extract, "extract", "", i18n.T(
 		"応答から1つの項目だけを生の値で取り出す（text、items.0.name のように辿れます）",
@@ -134,15 +134,15 @@ func New(env *Env, args ...string) *App {
 	f.DurationVar(&a.g.timeout, "timeout", 60*time.Second, i18n.T("1リクエストのタイムアウト", "timeout for one request"))
 	f.BoolVar(&a.g.insecure, "insecure", false, i18n.T("TLS 証明書を検証しない", "do not verify the TLS certificate"))
 	f.BoolVar(&a.g.methodOverride, "method-override", false, i18n.T("PUT/DELETE を POST + __method で送る", "send PUT/DELETE as POST with __method"))
-	f.BoolVarP(&a.g.verbose, "verbose", "v", false, i18n.T("送受信の要約を標準エラーに出す", "print a summary of each request to stderr"))
+	f.BoolVarP(&a.g.verbose, "verbose", "v", false, i18n.T("送受信の要約を標準エラーに出力する", "print a summary of each request to stderr"))
 	f.BoolVar(&a.g.dryRun, "dry-run", false, i18n.T("送信せずに、送るはずだった内容を表示する", "show what would be sent, without sending it"))
 	f.BoolVarP(&a.g.assumeYes, "yes", "y", false, i18n.T("破壊的な操作の確認を省く", "skip the confirmation for destructive operations"))
 	f.StringVar(&a.g.lang, "lang", a.g.lang, i18n.T("表示言語 ja|en（既定は環境変数から判定）", "display language: ja|en (detected from the environment by default)"))
 	f.StringVar(&a.g.auditNote, auditNoteFlag, "", i18n.T(
-		"何の作業かの説明を X-MTB-Audit-Note ヘッダで送る（サーバが監査ログを取っていれば一緒に残る。既定は MTB_AUDIT_NOTE）",
+		"作業内容の説明を X-MTB-Audit-Note ヘッダで送信する（サーバが監査ログを記録していれば併せて残る。既定は MTB_AUDIT_NOTE）",
 		"describe what this work is for, sent as the X-MTB-Audit-Note header (kept with the server's audit log if it has one; defaults to MTB_AUDIT_NOTE)"))
 	f.BoolVar(&a.g.verifyPublish, verifyPublishFlag, false, i18n.T(
-		"保存できたかだけでなく、静的ファイルを書き出せたかまで MT のログで確かめる（失敗なら終了コード 8）",
+		"保存の成否だけでなく、静的ファイルの書き出しの成否まで MT のログで確認する（失敗した場合は終了コード 8）",
 		"check the MT log to confirm the static files were published, not just saved (exit code 8 if they were not)"))
 
 	a.root.AddCommand(
@@ -217,7 +217,7 @@ func (a *App) resolve() (*config.Resolved, error) {
 	}
 	if r.IgnoredAPIVersion != "" {
 		fmt.Fprintf(a.env.Err, i18n.T(
-			"注意: MTB_API_VERSION=%s は使いません。版はプロファイル %s のもの（%s）です。変えるなら mtb profile set --api-version\n",
+			"注意: MTB_API_VERSION=%s は使用しません。バージョンはプロファイル %s の設定（%s）を使用します。変更する場合は mtb profile set --api-version を実行してください\n",
 			"note: MTB_API_VERSION=%s is not used; the version comes from profile %s (%s). To change it: mtb profile set --api-version\n"),
 			r.IgnoredAPIVersion, r.Name, r.APIVersion)
 	}
@@ -234,11 +234,11 @@ func checkVersion(r *config.Resolved) error {
 	}
 	if r.FromFile {
 		return usagef(i18n.T(
-			"プロファイル %s の Data API の版 %q は使えません（mtb profile set --api-version v3 のように v1〜v7 で直してください）",
+			"プロファイル %s の Data API のバージョン %q は使用できません（mtb profile set --api-version v3 のように v1〜v7 で修正してください）",
 			"profile %s has an invalid Data API version %q (fix it with mtb profile set --api-version v3, using v1 to v7)"), r.Name, r.APIVersion)
 	}
 	return usagef(i18n.T(
-		"MTB_API_VERSION の値 %q は使えません（v1〜v7 の形で指定してください）",
+		"MTB_API_VERSION の値 %q は使用できません（v1〜v7 の形式で指定してください）",
 		"MTB_API_VERSION %q is not valid (give it as v1 to v7)"), r.APIVersion)
 }
 

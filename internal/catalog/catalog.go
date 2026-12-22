@@ -78,26 +78,26 @@ func (s Source) Resolve(catalogSrc fetch.Source) fetch.Source {
 func Parse(raw []byte) (*Catalog, error) {
 	var c Catalog
 	if err := json.Unmarshal(raw, &c); err != nil {
-		return nil, fmt.Errorf(i18n.T("%s を読めません: %w", "cannot read %s: %w"), File, err)
+		return nil, fmt.Errorf(i18n.T("%s を読み込めません: %w", "cannot read %s: %w"), File, err)
 	}
 	if !namePattern.MatchString(c.Name) {
 		return nil, fmt.Errorf(i18n.T(
-			"%s の name %q は英小文字・数字・ハイフンで書いてください",
+			"%s の name %q は英小文字・数字・ハイフンで記述してください",
 			"%s: name %q must be lowercase letters, digits and hyphens"), File, c.Name)
 	}
 	c.Description = termsafe.Line(c.Description)
 	seen := map[string]bool{}
 	for _, e := range c.Extensions {
 		if e == nil || !namePattern.MatchString(e.Name) {
-			return nil, errors.New(i18n.T("名前の無い・名前の書き方が違う拡張があります", "an extension has no name or a malformed one"))
+			return nil, errors.New(i18n.T("名前が無い、または名前の形式が正しくない拡張があります", "an extension has no name or a malformed one"))
 		}
 		if seen[e.Name] {
-			return nil, fmt.Errorf(i18n.T("拡張 %s が2回あります", "extension %s appears twice"), e.Name)
+			return nil, fmt.Errorf(i18n.T("拡張 %s が重複しています", "extension %s appears twice"), e.Name)
 		}
 		seen[e.Name] = true
 		if e.Version != "" && !extension.ValidVersion(e.Version) {
 			return nil, fmt.Errorf(i18n.T(
-				"拡張 %s の version %q は版の形（0.4.0）で書いてください",
+				"拡張 %s の version %q はバージョンの形式（0.4.0）で記述してください",
 				"extension %s: version %q must be a version such as 0.4.0"), e.Name, e.Version)
 		}
 		e.Description, e.DescriptionJa = termsafe.Line(e.Description), termsafe.Line(e.DescriptionJa)
@@ -108,24 +108,24 @@ func Parse(raw []byte) (*Catalog, error) {
 		hasGit, hasPath := e.Source.Git != "", e.Source.Path != ""
 		if hasGit == hasPath {
 			return nil, fmt.Errorf(i18n.T(
-				"拡張 %s の source には git か path のどちらか1つを書いてください",
+				"拡張 %s の source には git か path のどちらか1つを記述してください",
 				"extension %s: source needs exactly one of git or path"), e.Name)
 		}
 		if hasGit && !fetch.ValidURL(e.Source.Git) {
 			return nil, fmt.Errorf(i18n.T(
-				"拡張 %s の git %q は使えません（https://・ssh://・git@host:path のどれか）",
+				"拡張 %s の git %q は使用できません（https://・ssh://・git@host:path のいずれか）",
 				"extension %s: git %q is not allowed (use https://, ssh:// or git@host:path)"), e.Name, e.Source.Git)
 		}
 		if e.Source.Commit != "" && !fetch.ValidCommit(e.Source.Commit) {
 			return nil, fmt.Errorf(i18n.T(
-				"拡張 %s の commit %q は40桁の16進（小文字）で書いてください（短い形は使えません）",
+				"拡張 %s の commit %q は40桁の16進数（小文字）で記述してください（短縮形は使用できません）",
 				"extension %s: commit %q must be the full 40-hex id in lowercase (short ids are not accepted)"), e.Name, e.Source.Commit)
 		}
 		if hasPath {
 			p := e.Source.Path
 			if path.IsAbs(p) || strings.HasPrefix(path.Clean(p), "..") {
 				return nil, fmt.Errorf(i18n.T(
-					"拡張 %s の path %q はカタログのリポジトリの中を指してください",
+					"拡張 %s の path %q はカタログのリポジトリ内を指定してください",
 					"extension %s: path %q must point inside the catalog repository"), e.Name, p)
 			}
 		}

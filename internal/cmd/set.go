@@ -59,7 +59,7 @@ func (a *App) applySetsTo(cmd *cobra.Command, form map[string]string, valid func
 		if raw, ok := form[flag]; ok && strings.TrimSpace(raw) != "" {
 			if err := json.Unmarshal([]byte(raw), &doc); err != nil {
 				return nil, usagef(i18n.T(
-					"--%s は JSON オブジェクトではないので --%s と混ぜられません",
+					"--%s は JSON オブジェクトではないため --%s と併用できません",
 					"--%s is not a JSON object, so it cannot be combined with --%s"), flag, setFlag)
 			}
 		}
@@ -75,7 +75,7 @@ func (a *App) applySetsTo(cmd *cobra.Command, form map[string]string, valid func
 		}
 		if !valid(target) {
 			return usagef(i18n.T(
-				"--%s %s: このコマンドに --%s はありません（リソース本体を取るフラグを指定してください）",
+				"--%s %s: このコマンドに --%s はありません（リソース本体を受け取るフラグを指定してください）",
 				"--%s %s: this command has no --%s (name a flag that takes a resource body)"),
 				flagName, raw, target)
 		}
@@ -138,13 +138,13 @@ func (a *App) splitSet(flagName, raw string) (target string, path []string, valu
 	left, right, ok := strings.Cut(raw, "=")
 	if !ok {
 		return "", nil, "", usagef(i18n.T(
-			"--%s は <フラグ>.<項目>=<値> の形で指定してください: %q",
+			"--%s は <フラグ>.<項目>=<値> の形式で指定してください: %q",
 			"--%s takes <flag>.<field>=<value>: %q"), flagName, raw)
 	}
 	target, rest, ok := strings.Cut(left, ".")
 	if !ok || target == "" || rest == "" {
 		return "", nil, "", usagef(i18n.T(
-			"--%s は <フラグ>.<項目>=<値> の形で指定してください: %q",
+			"--%s は <フラグ>.<項目>=<値> の形式で指定してください: %q",
 			"--%s takes <flag>.<field>=<value>: %q"), flagName, raw)
 	}
 	for _, part := range strings.Split(rest, ".") {
@@ -172,7 +172,7 @@ func setPath(doc map[string]any, path []string, value any, flagName, raw string)
 		child, ok := next.(map[string]any)
 		if !ok {
 			return usagef(i18n.T(
-				"--%s %s: %s には値が入っているので、その下に項目を作れません",
+				"--%s %s: %s にはすでに値があるため、その下に項目を作成できません",
 				"--%s %s: %s already holds a value, so no field can be nested under it"), flagName, raw, key)
 		}
 		doc = child

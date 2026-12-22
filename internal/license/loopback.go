@@ -72,11 +72,11 @@ func (OSSystem) Listen() (Callback, error) {
 	mux.HandleFunc("/callback", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		msg := "mtb に戻ってください。このタブは閉じてかまいません。 / Return to mtb. You can close this tab."
+		mark, title, msg := "✓", "ブラウザでの操作が完了しました", "mtb に戻ってください。このタブは閉じてかまいません。<br>Done in the browser. Return to mtb; you can close this tab."
 		if e := q.Get("error"); e != "" {
-			msg = "有効化できませんでした / Activation failed: " + html.EscapeString(e)
+			mark, title, msg = "×", "キャンセルしました", "mtb に戻ってください。このタブは閉じてかまいません。<br>Cancelled ("+html.EscapeString(e)+"). Return to mtb."
 		}
-		fmt.Fprintf(w, `<!doctype html><meta charset="utf-8"><title>mtb</title><body style="font-family:sans-serif;padding:3em"><h1>mtb</h1><p>%s</p>`, msg)
+		fmt.Fprintf(w, callbackPage, title, mark, title, msg)
 		// 待っている側（Wait）が state を見て選ぶので、ここでは捨てずに順に渡す。
 		// 先に来た無関係の戻りで口が埋まり、本物の戻りを落とすことがないように
 		select {
@@ -120,3 +120,14 @@ func (c *httpCallback) Close() {
 	defer cancel()
 	c.srv.Shutdown(ctx)
 }
+
+// callbackPage はブラウザに戻ってきたときの画面です（MtbConnect の許可・ライセンスの有効化で共通）。
+// 外部のものを読まない（戻りの URL に載ったコードを、Referer などで外へ漏らさない）。
+const callbackPage = `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>mtb — %s</title>
+<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f6f8fa;font-family:-apple-system,'Hiragino Sans',sans-serif;color:#1f2328">
+<div style="background:#fff;border:1px solid #d0d7de;border-radius:12px;padding:40px 48px;max-width:520px;text-align:center">
+<div style="width:56px;height:56px;margin:0 auto 16px;border-radius:50%%;background:#2ea043;color:#fff;font-size:32px;line-height:56px;font-weight:bold">%s</div>
+<h1 style="font-size:22px;margin:0 0 12px">%s</h1>
+<p style="margin:0;line-height:1.8;color:#59636e">%s</p>
+<p style="margin:24px 0 0;font:bold 14px ui-monospace,monospace;color:#2ea043">mtb</p>
+</div></body></html>`

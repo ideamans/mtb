@@ -31,7 +31,7 @@ type RedirectError struct {
 
 func (e *RedirectError) Error() string {
 	return fmt.Sprintf(i18n.T(
-		"%s が別の接続先 %s へリダイレクトしました。認証情報を渡さないよう追いませんでした。プロファイルの URL（base URL）をリダイレクト先に合わせて直してください",
+		"%s が別の接続先 %s へリダイレクトしました。認証情報を送信しないよう、リダイレクトには従いませんでした。プロファイルの URL（base URL）をリダイレクト先に合わせて修正してください",
 		"%s redirected to another origin %s; mtb did not follow it so as not to hand over credentials. Fix the profile's base URL to point at the final location"),
 		e.From, e.To)
 }

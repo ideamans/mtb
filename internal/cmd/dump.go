@@ -44,17 +44,17 @@ func (a *App) newDumpCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "dump",
-		Short: i18n.T("MT の中身をディレクトリに YAML で書き出す（差分を取るため）", "Write the contents of an MT to a directory as YAML, for diffing"),
+		Short: i18n.T("MT の内容をディレクトリに YAML で書き出す（差分比較用）", "Write the contents of an MT to a directory as YAML, for diffing"),
 		Long: i18n.T(
-			"接続先の中身を、種類ごとの YAML にして書き出します。2つの環境で\n"+
-				"実行して diff を取ると、どこが違うかが分かります。\n\n"+
+			"接続先の内容を、種類ごとの YAML ファイルに書き出します。2つの環境で\n"+
+				"実行して diff を取ると、差分を確認できます。\n\n"+
 				"  mtb dump --profile stg  --dir ./dump/stg\n"+
 				"  mtb dump --profile prod --dir ./dump/prod\n"+
 				"  diff -ru ./dump/prod ./dump/stg\n\n"+
-				"**ID・時刻・作成者は書き出しません。** 環境ごとに違うので、残すと\n"+
-				"中身が同じでも全行が差分になります。並べ替えと突き合わせは\n"+
+				"**ID・時刻・作成者は書き出しません。** 環境ごとに異なるため、出力すると\n"+
+				"内容が同じでも全行が差分になります。並べ替えと突き合わせは\n"+
 				"basename や name などの自然キーで行います。\n\n"+
-				"統計・ログ・コメントは対象外です（環境で違って当たり前のもの）。",
+				"統計・ログ・コメントは対象外です（環境ごとに異なるのが当然のもの）。",
 			"Write the contents of the target server as one YAML file per object type.\n"+
 				"Run it against two environments and diff the directories to see what differs.\n\n"+
 				"  mtb dump --profile stg  --dir ./dump/stg\n"+
@@ -74,14 +74,14 @@ func (a *App) newDumpCmd() *cobra.Command {
 	f.StringVar(&dir, dumpDirFlag, "", i18n.T("書き出す先のディレクトリ（必須）", "directory to write into (required)"))
 	f.StringVar(&sites, "sites", "", i18n.T("対象のサイトIDをカンマ区切りで（既定は全サイト）", "comma-separated site IDs (default: every site)"))
 	f.BoolVar(&assetHash, dumpHashFlag, false, i18n.T(
-		"アセットの中身を取得して MD5 を記録する（1ファイル1リクエスト増えます）",
+		"アセットの内容を取得して MD5 を記録する（1ファイルにつき1リクエスト増えます）",
 		"download each asset and record its MD5 (one extra request per file)"))
 	return cmd
 }
 
 func (a *App) runDump(ctx context.Context, dir, sites string, assetHash bool) error {
 	if dir == "" {
-		return usagef("%s", i18n.T("--dir が要ります", "--dir is required"))
+		return usagef("%s", i18n.T("--dir が必要です", "--dir is required"))
 	}
 	// サイトの一覧（GET /sites）は v2 から。v1 では何も取れないので先に止めます。
 	if err := a.requireAPI(http.MethodGet, "/sites"); err != nil {

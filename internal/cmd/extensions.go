@@ -36,7 +36,7 @@ type extensionConflict struct {
 
 func (c *extensionConflict) Error() string {
 	return fmt.Sprintf(i18n.T(
-		"拡張 %s の %s は、既存の %s とぶつかるので読み込みません",
+		"拡張 %s の %s は、既存の %s と競合するため読み込みません",
 		"extension %s: %s collides with the existing %s, so the extension is not loaded"), c.ext, c.path, c.with)
 }
 
@@ -124,7 +124,7 @@ func (a *App) checkExtension(e *extension.Extension, replacing string) error {
 	for _, sc := range e.Spec.Commands {
 		key := strings.Join(sc.Command, " ")
 		if seen[key] || declared[key] {
-			return fmt.Errorf(i18n.T("拡張 %s に %s が2回あります", "extension %s defines %s twice"), e.Name, key)
+			return fmt.Errorf(i18n.T("拡張 %s に %s が重複しています", "extension %s defines %s twice"), e.Name, key)
 		}
 		seen[key] = true
 
@@ -132,7 +132,7 @@ func (a *App) checkExtension(e *extension.Extension, replacing string) error {
 		if len(parentPath) > 0 && !declared[strings.Join(parentPath, " ")] {
 			if findCommand(a.root, parentPath) == nil {
 				return fmt.Errorf(i18n.T(
-					"拡張 %s の %s の親 %s がありません（groups に書いてください）",
+					"拡張 %s の %s の親 %s がありません（groups に記述してください）",
 					"extension %s: the parent of %s, %s, does not exist (declare it in groups)"),
 					e.Name, key, strings.Join(parentPath, " "))
 			}
@@ -180,12 +180,12 @@ func (a *App) newExtensionOperationCmd(e *extension.Extension, sc *spec.Command)
 // extensionNote は --help に足す「この操作はどこから来たか」です。
 func extensionNote(e *extension.Extension) string {
 	note := fmt.Sprintf(i18n.T(
-		"この操作は拡張 %s（%s）が足したもので、MT 本体の Data API にはありません。\n",
+		"この操作は拡張 %s（%s）が追加したもので、MT 本体の Data API にはありません。\n",
 		"This operation comes from the extension %s (%s); it is not part of MT's own Data API.\n"),
 		e.Name, e.Version)
 	if p := e.RequiredPlugin(); p != nil {
 		note += fmt.Sprintf(i18n.T(
-			"MT 側に %s プラグインが要ります。\n",
+			"MT 側に %s プラグインが必要です。\n",
 			"MT needs the %s plugin installed.\n"), p.Label())
 	}
 	return note
@@ -198,12 +198,12 @@ func extensionNote(e *extension.Extension) string {
 func missingPluginHint(e *extension.Extension) string {
 	if p := e.RequiredPlugin(); p != nil {
 		return fmt.Sprintf(i18n.T(
-			"このコマンドは拡張 %s のものです。MT 側に %s プラグインが入っていない可能性があります（mtb extensions check %s で確かめられます）。",
+			"このコマンドは拡張 %s のものです。MT 側に %s プラグインが導入されていない可能性があります（mtb extensions check %s で確認できます）。",
 			"This command comes from the extension %s. MT may not have the %s plugin installed (check with: mtb extensions check %s)."),
 			e.Name, p.Label(), e.Name)
 	}
 	return fmt.Sprintf(i18n.T(
-		"このコマンドは拡張 %s のものです。MT 側にエンドポイントがあるか mtb extensions check %s で確かめてください。",
+		"このコマンドは拡張 %s のものです。MT 側にエンドポイントがあるか mtb extensions check %s で確認してください。",
 		"This command comes from the extension %s. Check that MT has the endpoint with: mtb extensions check %s"),
 		e.Name, e.Name)
 }
@@ -253,7 +253,7 @@ func (a *App) findExtension(name string) (*extension.Extension, error) {
 		}
 	}
 	return nil, &usageError{fmt.Errorf(i18n.T(
-		"拡張 %s はありません（mtb extensions list で一覧できます）",
+		"拡張 %s はありません（mtb extensions list で一覧を表示できます）",
 		"there is no extension %s (see: mtb extensions list)"), name)}
 }
 
@@ -271,14 +271,14 @@ func (a *App) newExtensionsCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "extensions",
 		Aliases: []string{"extension", "ext"},
-		Short:   i18n.T("mtb の拡張（MT プラグインが足したエンドポイントのコマンド）の管理", "Manage mtb extensions (commands for endpoints added by MT plugins)"),
+		Short:   i18n.T("mtb の拡張（MT プラグインが追加したエンドポイントのコマンド）の管理", "Manage mtb extensions (commands for endpoints added by MT plugins)"),
 		Long: i18n.T(
-			"拡張は、MT のプラグインが Data API に足したエンドポイントに、\n"+
-				"生成コマンドと同じ形のコマンドを与えます（--set・--fields・--dry-run が効きます）。\n\n"+
-				"拡張は定義（JSON）と説明（Markdown）だけでできていて、コードは走りません。\n"+
-				"入れる先は設定ディレクトリの extensions/ です。開発中のものは\n"+
-				"MTB_EXTENSIONS_PATH にディレクトリを並べれば、入れずに読み込めます。\n\n"+
-				"MT のプラグインそのものを操作するのは mtb plugins です（別物）。",
+			"拡張は、MT のプラグインが Data API に追加したエンドポイントに、\n"+
+				"生成コマンドと同じ形式のコマンドを提供します（--set・--fields・--dry-run が使えます）。\n\n"+
+				"拡張は定義（JSON）と説明（Markdown）だけで構成され、コードは実行されません。\n"+
+				"インストール先は設定ディレクトリの extensions/ です。開発中のものは\n"+
+				"MTB_EXTENSIONS_PATH にディレクトリを列挙すれば、インストールせずに読み込めます。\n\n"+
+				"MT のプラグインそのものを操作するのは mtb plugins です（別のコマンドです）。",
 			"An extension gives the endpoints an MT plugin adds to the Data API commands of\n"+
 				"the same shape as the generated ones (--set, --fields and --dry-run work).\n\n"+
 				"An extension is only a definition (JSON) and a chapter (Markdown); no code runs.\n"+
@@ -310,7 +310,7 @@ func (a *App) newExtensionsListCmd() *cobra.Command {
 			if len(a.env.Extensions) == 0 {
 				fmt.Fprintf(a.env.Out, i18n.T("拡張はありません（%s）\n", "No extensions (%s)\n"), a.env.ExtensionsDir)
 				fmt.Fprintln(a.env.Out, i18n.T(
-					"mtb extensions install <ディレクトリ> で入れられます",
+					"mtb extensions install <ディレクトリ> でインストールできます",
 					"Install one with: mtb extensions install <directory>"))
 				return nil
 			}
@@ -319,7 +319,7 @@ func (a *App) newExtensionsListCmd() *cobra.Command {
 			for _, e := range a.env.Extensions {
 				status := i18n.T("読み込み済み", "loaded")
 				if !a.isLoaded(e) {
-					status = i18n.T("読み込めない", "not loaded")
+					status = i18n.T("読み込めません", "not loaded")
 				}
 				fmt.Fprintf(w, "%s\t%s\t%s\t%d\t%s\t%s\n", e.Name, e.Version, e.Source, len(e.Spec.Commands), status, e.Describe())
 			}
@@ -331,7 +331,7 @@ func (a *App) newExtensionsListCmd() *cobra.Command {
 func (a *App) newExtensionsShowCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "show <name>",
-		Short: i18n.T("拡張の中身（コマンド・要る MT プラグイン・Claude Code のプラグイン）", "Show an extension (its commands, the MT plugin it needs, its Claude Code plugin)"),
+		Short: i18n.T("拡張の詳細を表示する（コマンド・必要な MT プラグイン・Claude Code のプラグイン）", "Show an extension (its commands, the MT plugin it needs, its Claude Code plugin)"),
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			e, err := a.findExtension(args[0])
@@ -349,7 +349,7 @@ func (a *App) writeExtension(e *extension.Extension) {
 	out := a.env.Out
 	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(w, "%s\t%s\n", i18n.T("名前", "Name"), e.Name)
-	fmt.Fprintf(w, "%s\t%s\n", i18n.T("版", "Version"), e.Version)
+	fmt.Fprintf(w, "%s\t%s\n", i18n.T("バージョン", "Version"), e.Version)
 	fmt.Fprintf(w, "%s\t%s\n", i18n.T("説明", "Description"), e.Describe())
 	fmt.Fprintf(w, "%s\t%s (%s)\n", i18n.T("場所", "Location"), e.Dir, e.Source)
 	if p := e.RequiredPlugin(); p != nil {
@@ -357,7 +357,7 @@ func (a *App) writeExtension(e *extension.Extension) {
 		if p.URL != "" {
 			label += "  " + p.URL
 		}
-		fmt.Fprintf(w, "%s\t%s\n", i18n.T("要る MT プラグイン", "MT plugin needed"), label)
+		fmt.Fprintf(w, "%s\t%s\n", i18n.T("必要な MT プラグイン", "MT plugin needed"), label)
 	}
 	w.Flush()
 
@@ -371,12 +371,12 @@ func (a *App) writeExtension(e *extension.Extension) {
 		fmt.Fprintln(out, "\n"+i18n.T("Claude Code のプラグイン:", "Claude Code plugin:"))
 		fmt.Fprintln(out, "  "+dir)
 		fmt.Fprintf(out, i18n.T(
-			"  試すなら: claude --plugin-dir %s\n",
+			"  試す場合: claude --plugin-dir %s\n",
 			"  To try it: claude --plugin-dir %s\n"), dir)
 	}
 	if e.LLMDoc != "" {
 		fmt.Fprintln(out, "\n"+i18n.T(
-			"使い方の章は mtb llm に入っています。",
+			"使い方の章は mtb llm に含まれています。",
 			"Its chapter is included in mtb llm."))
 	}
 }
@@ -385,12 +385,12 @@ func (a *App) newExtensionsValidateCmd() *cobra.Command {
 	var strict bool
 	cmd := &cobra.Command{
 		Use:   "validate <directory>",
-		Short: i18n.T("拡張のディレクトリを検査する（入れはしない）", "Check an extension directory without installing it"),
+		Short: i18n.T("拡張のディレクトリを検査する（インストールはしない）", "Check an extension directory without installing it"),
 		Long: i18n.T(
-			"マニフェストと定義を読み、既存のコマンドとぶつからないかまで確かめます。\n"+
-				"同梱の Claude Code のプラグインも見ます（版が拡張と一致するか、スキルの書式）。\n"+
-				"拡張を作るときと、拡張の CI で使います。\n\n"+
-				"--strict を付けると、Claude Code のプラグインの問題も失敗にします（既定は警告）。",
+			"マニフェストと定義を読み込み、既存のコマンドと競合しないかまで確認します。\n"+
+				"同梱の Claude Code のプラグインも確認します（バージョンが拡張と一致するか、スキルの書式）。\n"+
+				"拡張の開発時と、拡張の CI で使用します。\n\n"+
+				"--strict を指定すると、Claude Code のプラグインの問題もエラーにします（既定は警告）。",
 			"Reads the manifest and the definition and checks that nothing collides with\n"+
 				"the existing commands. Also checks the bundled Claude Code plugin (its version\n"+
 				"matches the extension's, and the skills are well formed). Use it while writing\n"+
@@ -421,7 +421,7 @@ func (a *App) newExtensionsValidateCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&strict, "strict", false, i18n.T(
-		"Claude Code のプラグインの問題も失敗にする（拡張の CI 向け）",
+		"Claude Code のプラグインの問題もエラーにする（拡張の CI 向け）",
 		"fail on problems in the Claude Code plugin too (for an extension's CI)"))
 	return cmd
 }
@@ -448,18 +448,18 @@ func (a *App) newExtensionsInstallCmd() *cobra.Command {
 	var force bool
 	cmd := &cobra.Command{
 		Use:   "install <name|git-url|directory>",
-		Short: i18n.T("拡張を入れる（カタログの名前・Git の URL・手元のディレクトリ）", "Install an extension (a catalog name, a Git URL or a local directory)"),
+		Short: i18n.T("拡張をインストールする（カタログの名前・Git の URL・ローカルのディレクトリ）", "Install an extension (a catalog name, a Git URL or a local directory)"),
 		Long: i18n.T(
-			"拡張を設定ディレクトリの extensions/<名前>/ に入れます。渡せるもの:\n\n"+
-				"  mtb-pro                         カタログの名前（mtb extensions search で探す）\n"+
-				"  mtb-pro@acme                    カタログを選ぶ（同じ名前が複数のカタログにあるとき）\n"+
-				"  owner/repo[@ref][#dir]          GitHub のリポジトリ（タグ・ブランチ・中のディレクトリ）\n"+
-				"  https://… / git@host:path.git   ほかの Git（手元の git と認証で取ってくる）\n"+
-				"  ./dir                           手元のディレクトリ（作っている拡張）\n\n"+
-				"公式のカタログ以外から入れるときは一度確かめます（--yes で省けます）。\n"+
-				"入れた元は extensions/<名前>/.mtb-install.json に残り、mtb extensions update が使います。\n\n"+
-				"MT 側のプラグインは別に入れる必要があります。入っているかは\n"+
-				"mtb extensions check <名前> で確かめられます。",
+			"拡張を設定ディレクトリの extensions/<名前>/ にインストールします。指定できるもの:\n\n"+
+				"  mtb-pro                         カタログの名前（mtb extensions search で検索）\n"+
+				"  mtb-pro@acme                    カタログを指定（同じ名前が複数のカタログにある場合）\n"+
+				"  owner/repo[@ref][#dir]          GitHub のリポジトリ（タグ・ブランチ・リポジトリ内のディレクトリ）\n"+
+				"  https://… / git@host:path.git   ほかの Git（ローカルの git と認証で取得）\n"+
+				"  ./dir                           ローカルのディレクトリ（開発中の拡張）\n\n"+
+				"公式のカタログ以外からインストールするときは確認を求めます（--yes で省略できます）。\n"+
+				"インストール元は extensions/<名前>/.mtb-install.json に記録され、mtb extensions update が使用します。\n\n"+
+				"MT 側のプラグインは別途インストールする必要があります。導入されているかは\n"+
+				"mtb extensions check <名前> で確認できます。",
 			"Installs an extension under extensions/<name>/ in the config directory. Accepts:\n\n"+
 				"  mtb-pro                         a name in a catalog (find one with mtb extensions search)\n"+
 				"  mtb-pro@acme                    pick the catalog (when several list the same name)\n"+
@@ -492,12 +492,12 @@ func (a *App) newExtensionsInstallCmd() *cobra.Command {
 			if err != nil || e == nil {
 				return err
 			}
-			fmt.Fprintf(a.env.Out, i18n.T("%s %s を %s に入れました（%s）\n\n", "Installed %s %s to %s (%s)\n\n"), e.Name, e.Version, e.Dir, r.src)
+			fmt.Fprintf(a.env.Out, i18n.T("%s %s を %s にインストールしました（%s）\n\n", "Installed %s %s to %s (%s)\n\n"), e.Name, e.Version, e.Dir, r.src)
 			a.afterInstall(e)
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&force, "force", false, i18n.T("同じ名前の拡張があっても入れ直す", "reinstall even if an extension of the same name exists"))
+	cmd.Flags().BoolVar(&force, "force", false, i18n.T("同じ名前の拡張があっても再インストールする", "reinstall even if an extension of the same name exists"))
 	return cmd
 }
 
@@ -515,14 +515,14 @@ func (a *App) afterInstall(e *extension.Extension) {
 	a.writeExtension(e)
 	if p := e.RequiredPlugin(); p != nil {
 		fmt.Fprintf(a.env.Out, "\n"+i18n.T(
-			"MT 側に %s プラグインが要ります。入っているかは mtb extensions check %s で確かめられます。\n",
+			"MT 側に %s プラグインが必要です。導入されているかは mtb extensions check %s で確認できます。\n",
 			"MT needs the %s plugin. Check whether it is installed with: mtb extensions check %s\n"),
 			p.Label(), e.Name)
 	}
 	if e.Requires != nil && e.Requires.License != "" {
 		if _, err := a.currentLicense(e.Requires.License, false); err != nil {
 			fmt.Fprintf(a.env.Out, "\n"+i18n.T(
-				"この拡張のコマンドには %s のライセンスが要ります。mtb license activate で有効にしてください（試用もできます）。\n",
+				"この拡張のコマンドには %s のライセンスが必要です。mtb license activate で有効にしてください（試用もできます）。\n",
 				"This extension's commands need a %s license. Activate it with: mtb license activate (a trial is available)\n"),
 				e.Requires.License)
 		}
@@ -542,7 +542,7 @@ func (a *App) installFromDir(src string, force bool) error {
 	for _, existing := range a.env.Extensions {
 		if existing.Name == e.Name && !force {
 			return &usageError{fmt.Errorf(i18n.T(
-				"拡張 %s はすでにあります（%s）。入れ直すなら --force を付けてください",
+				"拡張 %s はすでにあります（%s）。再インストールする場合は --force を指定してください",
 				"extension %s is already there (%s); add --force to reinstall it"), e.Name, existing.Dir)}
 		}
 	}
@@ -554,7 +554,7 @@ func (a *App) installFromDir(src string, force bool) error {
 		return err
 	}
 	if a.g.dryRun {
-		fmt.Fprintf(a.env.Out, i18n.T("%s へ %d 個のファイルを写します（--dry-run）\n", "would copy to %s: %d files (--dry-run)\n"), dest, len(files))
+		fmt.Fprintf(a.env.Out, i18n.T("%s に %d 個のファイルをコピーします（--dry-run）\n", "would copy to %s: %d files (--dry-run)\n"), dest, len(files))
 		return nil
 	}
 	if err := a.env.RemoveAll(dest); err != nil {
@@ -574,7 +574,7 @@ func (a *App) installFromDir(src string, force bool) error {
 		}
 		copied++
 	}
-	fmt.Fprintf(a.env.Out, i18n.T("%s %s を %s に入れました（%d ファイル）\n\n", "Installed %s %s to %s (%d files)\n\n"), e.Name, e.Version, dest, copied)
+	fmt.Fprintf(a.env.Out, i18n.T("%s %s を %s にインストールしました（%d ファイル）\n\n", "Installed %s %s to %s (%d files)\n\n"), e.Name, e.Version, dest, copied)
 
 	installed := *e
 	installed.Dir = dest
@@ -624,10 +624,10 @@ func (a *App) newExtensionsUninstallCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:     "uninstall <name>",
 		Aliases: []string{"remove", "rm"},
-		Short:   i18n.T("拡張を外す", "Uninstall an extension"),
+		Short:   i18n.T("拡張をアンインストールする", "Uninstall an extension"),
 		Long: i18n.T(
-			"extensions/<名前>/ を消します。MT 側のプラグインには触りません。\n"+
-				"MTB_EXTENSIONS_PATH で読み込んでいるものは消しません（そちらの設定から外してください）。",
+			"extensions/<名前>/ を削除します。MT 側のプラグインは変更しません。\n"+
+				"MTB_EXTENSIONS_PATH で読み込んでいるものは削除しません（その設定から除外してください）。",
 			"Deletes extensions/<name>/. The MT plugin on the server is left alone.\n"+
 				"Extensions loaded through MTB_EXTENSIONS_PATH are not deleted (remove them from that variable)."),
 		Args: cobra.ExactArgs(1),
@@ -638,17 +638,17 @@ func (a *App) newExtensionsUninstallCmd() *cobra.Command {
 			}
 			if e.Source != extension.SourceInstalled {
 				return &usageError{fmt.Errorf(i18n.T(
-					"拡張 %s は MTB_EXTENSIONS_PATH から読み込んでいます（%s）。消すのではなく、変数から外してください",
+					"拡張 %s は MTB_EXTENSIONS_PATH から読み込んでいます（%s）。削除するのではなく、環境変数から除外してください",
 					"extension %s is loaded through MTB_EXTENSIONS_PATH (%s); remove it from the variable instead"), e.Name, e.Dir)}
 			}
 			if a.g.dryRun {
-				fmt.Fprintf(a.env.Out, i18n.T("%s を消します（--dry-run）\n", "would delete %s (--dry-run)\n"), e.Dir)
+				fmt.Fprintf(a.env.Out, i18n.T("%s を削除します（--dry-run）\n", "would delete %s (--dry-run)\n"), e.Dir)
 				return nil
 			}
 			if err := a.env.RemoveAll(e.Dir); err != nil {
 				return err
 			}
-			fmt.Fprintf(a.env.Out, i18n.T("拡張 %s を外しました（%s）\n", "Uninstalled extension %s (%s)\n"), e.Name, e.Dir)
+			fmt.Fprintf(a.env.Out, i18n.T("拡張 %s をアンインストールしました（%s）\n", "Uninstalled extension %s (%s)\n"), e.Name, e.Dir)
 			return nil
 		},
 	}
@@ -657,11 +657,11 @@ func (a *App) newExtensionsUninstallCmd() *cobra.Command {
 func (a *App) newExtensionsCheckCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "check [name]",
-		Short: i18n.T("拡張が要るエンドポイントが MT にあるか確かめる", "Check that MT has the endpoints an extension needs"),
+		Short: i18n.T("拡張が必要とするエンドポイントが MT にあるか確認する", "Check that MT has the endpoints an extension needs"),
 		Long: i18n.T(
-			"MT の /endpoints を読み、拡張のマニフェストにある requires.endpoints が\n"+
-				"揃っているかを見ます。名前を省くと全部の拡張を見ます。\n"+
-				"足りなければ終了コード 1 で終わります（MT 側にプラグインが入っていない）。",
+			"MT の /endpoints を取得し、拡張のマニフェストにある requires.endpoints が\n"+
+				"揃っているかを確認します。名前を省略するとすべての拡張を確認します。\n"+
+				"不足があれば終了コード 1 で終了します（MT 側にプラグインが導入されていない）。",
 			"Reads MT's /endpoints and checks that the requires.endpoints listed in each\n"+
 				"extension's manifest are all there. Leave off the name to check every extension.\n"+
 				"Exits with code 1 if anything is missing (the MT plugin is not installed)."),
@@ -691,7 +691,7 @@ func (a *App) newExtensionsCheckCmd() *cobra.Command {
 				}
 				if len(want) == 0 {
 					fmt.Fprintf(a.env.Out, i18n.T(
-						"%s: マニフェストに requires.endpoints が無いので確かめられません\n",
+						"%s: マニフェストに requires.endpoints が無いため確認できません\n",
 						"%s: cannot check; the manifest has no requires.endpoints\n"), e.Name)
 					continue
 				}
@@ -706,16 +706,16 @@ func (a *App) newExtensionsCheckCmd() *cobra.Command {
 					continue
 				}
 				missing++
-				fmt.Fprintf(a.env.Out, i18n.T("%s: 足りません: %s\n", "%s: missing: %s\n"), e.Name, strings.Join(absent, ", "))
+				fmt.Fprintf(a.env.Out, i18n.T("%s: 不足しています: %s\n", "%s: missing: %s\n"), e.Name, strings.Join(absent, ", "))
 				if p := e.RequiredPlugin(); p != nil {
 					fmt.Fprintf(a.env.Out, i18n.T(
-						"  MT 側に %s プラグインを入れてください。\n",
+						"  MT 側に %s プラグインを導入してください。\n",
 						"  Install the %s plugin on MT.\n"), p.Label())
 				}
 			}
 			if missing > 0 {
 				return errors.New(i18n.T(
-					"MT 側に足りないエンドポイントがあります",
+					"MT 側に不足しているエンドポイントがあります",
 					"MT is missing endpoints that an extension needs"))
 			}
 			return nil

@@ -373,7 +373,7 @@ func (c *Client) roundTrip(httpReq *http.Request, info auditInfo) (resp *Respons
 
 	buf, err := io.ReadAll(httpResp.Body)
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("応答を読めません: %w", "cannot read the response: %w"), err)
+		return nil, fmt.Errorf(i18n.T("応答を読み込めません: %w", "cannot read the response: %w"), err)
 	}
 	if c.Trace != nil {
 		fmt.Fprintf(c.Trace, "< %d %s (%d bytes)\n", httpResp.StatusCode, httpResp.Header.Get("Content-Type"), len(buf))
@@ -414,7 +414,7 @@ func redactForm(form url.Values) url.Values {
 func decodeJSON(resp *Response, v any) error {
 	if err := json.Unmarshal(resp.Body, v); err != nil {
 		return fmt.Errorf(i18n.T(
-			"応答を JSON として読めません（%d %s）: %w",
+			"応答を JSON として解析できません（%d %s）: %w",
 			"the response is not valid JSON (%d %s): %w"), resp.Status, resp.ContentType(), err)
 	}
 	return nil

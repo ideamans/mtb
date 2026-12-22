@@ -56,7 +56,7 @@ func (a *App) checkAliases(e *extension.Extension, ours func(*cobra.Command) boo
 			}
 		}
 		if a.aliasTarget(al.Run) == nil {
-			return fmt.Errorf(i18n.T("拡張 %s の別名 %s の行き先がありません", "extension %s: alias %s has no target"), e.Name, key)
+			return fmt.Errorf(i18n.T("拡張 %s の別名 %s の参照先がありません", "extension %s: alias %s has no target"), e.Name, key)
 		}
 	}
 	return nil
@@ -93,7 +93,7 @@ func (a *App) attachAliases(e *extension.Extension, groups map[string]*cobra.Com
 			c.Short = s
 		}
 		c.Long = strings.TrimSpace(c.Long) + "\n\n" + fmt.Sprintf(i18n.T(
-			"これは拡張 %s が足した mtb %s の別名です。",
+			"これは拡張 %s が追加した mtb %s の別名です。",
 			"This is an alias of mtb %s added by the extension %s."), e.Name, strings.Join(al.Run, " "))
 		a.attachUnder(groups, al.Command, c)
 		a.extensionOf[c] = e
@@ -160,7 +160,7 @@ func (l *extLicense) label() string {
 	case "otherDevice":
 		return i18n.T("別の端末のトークン", "token from another device")
 	}
-	return i18n.T("確かめられない", "cannot verify")
+	return i18n.T("確認できません", "cannot verify")
 }
 
 // aboutLine は拡張の about を埋めます。無ければ「名前 版」と、ライセンスの状態です。
@@ -211,10 +211,10 @@ func (a *App) newVersionCmd() *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "version",
-		Short: i18n.T("mtb と入っている拡張の版（有料の拡張はライセンスの状態も）", "Show the version of mtb and its extensions (and the license of paid ones)"),
+		Short: i18n.T("mtb と導入済みの拡張のバージョンを表示する（有料の拡張はライセンスの状態も）", "Show the version of mtb and its extensions (and the license of paid ones)"),
 		Long: i18n.T(
-			"mtb の版と OS、入っている拡張の版を並べます。拡張は manifest の contributes.about で\n"+
-				"自分の1行を書けます。ネットにはつながりません（ライセンスの延長もしない）。",
+			"mtb のバージョンと OS、導入済みの拡張のバージョンを一覧表示します。拡張は manifest の contributes.about で\n"+
+				"表示する1行を指定できます。ネットワークには接続しません（ライセンスの延長も行いません）。",
 			"Prints mtb's version and OS, and the version of each extension. An extension can write\n"+
 				"its own line in contributes.about of its manifest. Does not go online (no license renewal)."),
 		Args: cobra.NoArgs,
@@ -250,6 +250,6 @@ func (a *App) newVersionCmd() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, i18n.T("JSON で出す", "Print as JSON"))
+	cmd.Flags().BoolVar(&asJSON, "json", false, i18n.T("JSON で出力する", "Print as JSON"))
 	return cmd
 }

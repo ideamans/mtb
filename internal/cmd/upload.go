@@ -64,7 +64,7 @@ func hasPathParam(op *spec.Operation) bool {
 // （同名のファイルは上書きされるため、やり直しは安全です）。
 func (a *App) uploadDir(ctx context.Context, client *api.Client, op *spec.Operation, base api.Request, dir string, replacer *assetReplacer) (*api.Response, error) {
 	if a.env.ListFiles == nil {
-		return nil, usagef("%s", i18n.T("--dir はこの実行環境では使えません", "--dir is not available in this environment"))
+		return nil, usagef("%s", i18n.T("--dir はこの実行環境では使用できません", "--dir is not available in this environment"))
 	}
 	names, err := a.env.ListFiles(dir)
 	if err != nil {
@@ -72,7 +72,7 @@ func (a *App) uploadDir(ctx context.Context, client *api.Client, op *spec.Operat
 	}
 	names = uploadable(names)
 	if len(names) == 0 {
-		return nil, usagef(i18n.T("--%s に送れるファイルがありません: %s", "--%s has no files to send: %s"), dirFlag, dir)
+		return nil, usagef(i18n.T("--%s に送信できるファイルがありません: %s", "--%s has no files to send: %s"), dirFlag, dir)
 	}
 
 	field := fileParam(op).Name
@@ -114,7 +114,7 @@ func (a *App) uploadDir(ctx context.Context, client *api.Client, op *spec.Operat
 			// エラーそのものは包まずに返します——包むと describeError が
 			// 中の API エラーを取り出すときに 401/403 の助言が落ちるためです。
 			fmt.Fprintf(a.env.Err, i18n.T(
-				"%d/%d %s の送信で止まりました（%d 件は送信済み）\n",
+				"%d/%d %s の送信で中断しました（%d 件は送信済み）\n",
 				"stopped while sending %d/%d %s (%d already sent)\n"),
 				i+1, len(names), name, len(items))
 			return resp, err
@@ -152,7 +152,7 @@ func (a *App) printDryRunDir(op *spec.Operation, base api.Request, dir string) e
 		return err
 	}
 	if a.env.ListFiles == nil {
-		return usagef("%s", i18n.T("--dir はこの実行環境では使えません", "--dir is not available in this environment"))
+		return usagef("%s", i18n.T("--dir はこの実行環境では使用できません", "--dir is not available in this environment"))
 	}
 	names, err := a.env.ListFiles(dir)
 	if err != nil {

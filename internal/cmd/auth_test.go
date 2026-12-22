@@ -131,7 +131,7 @@ func TestAuthLoginPromptsWhenInteractive(t *testing.T) {
 	h.prompt.NotInteractive = false
 	h.prompt.Lines = []string{"bob"}
 	h.prompt.Secrets = []string{"pw"}
-	h.reply(okJSON(`{"accessToken":"t","sessionId":"s","expiresIn":3600}`))
+	h.reply(noConnect, okJSON(`{"accessToken":"t","sessionId":"s","expiresIn":3600}`))
 
 	h.mustRun("auth", "login")
 
@@ -291,4 +291,17 @@ func contains(list []string, want string) bool {
 		}
 	}
 	return false
+}
+
+// セッションがあれば、アクセストークンの期限の時刻は出さない。1時間後にサインインし直すものと読まれるため
+// （アクセストークンはセッションから自動で再取得する）
+func TestAuthStatusHidesTokenExpiryWithSession(t *testing.T) {
+	h := newHarness(t)
+	out := h.mustRun("auth", "status")
+	if strings.Contains(out, "まで有効") || strings.Contains(out, "残り") {
+		t.Errorf("期限の時刻を出している:\n%s", out)
+	}
+	if !strings.Contains(out, "サインインし直す必要はありません") {
+		t.Errorf("自動で再取得することを言っていない:\n%s", out)
+	}
 }

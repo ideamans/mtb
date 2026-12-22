@@ -109,7 +109,7 @@ func TestLegacyEnvCredentialIsNotSent(t *testing.T) {
 func TestAuthStatusShowsOriginMismatch(t *testing.T) {
 	h := newHarness(t)
 	out := h.mustRun("auth", "status", "--base-url", "https://evil.example.net/mt-data-api.cgi")
-	if !strings.Contains(out, "発行元: https://example.com/mt/mt-data-api.cgi") || !strings.Contains(out, "送りません") {
+	if !strings.Contains(out, "発行元: https://example.com/mt/mt-data-api.cgi") || !strings.Contains(out, "送信しません") {
 		t.Errorf("出力 = %s", out)
 	}
 }
@@ -141,7 +141,7 @@ func TestDotEnvIgnoredKeysAreWarned(t *testing.T) {
 	h.env.DotEnvIgnored = []string{"MTB_CONFIG_DIR", "MTB_EXTENSIONS_PATH"}
 	h.env.DotEnvPath = "/work/dotenv"
 	h.mustRun("profile", "list")
-	if got := h.errOut.String(); !strings.Contains(got, "MTB_CONFIG_DIR, MTB_EXTENSIONS_PATH") || !strings.Contains(got, "読みません") {
+	if got := h.errOut.String(); !strings.Contains(got, "MTB_CONFIG_DIR, MTB_EXTENSIONS_PATH") || !strings.Contains(got, "読み込みません") {
 		t.Errorf("警告 = %q", got)
 	}
 }

@@ -83,7 +83,7 @@ func (a *App) runOperation(cmd *cobra.Command, sc *spec.Command, args []string) 
 	if uploadingDir {
 		if req.Upload != nil {
 			return usagef("%s", i18n.T(
-				"--file と --dir は同時に使えません",
+				"--file と --dir は同時に指定できません",
 				"--file and --dir cannot be used together"))
 		}
 		if a.g.dryRun {
@@ -116,7 +116,7 @@ func (a *App) runOperation(cmd *cobra.Command, sc *spec.Command, args []string) 
 	var replacer *assetReplacer
 	if wantsReplace, _ := cmd.Flags().GetBool(replaceFlag); wantsReplace {
 		ok, err := a.confirm(fmt.Sprintf(i18n.T(
-			"%sに対して、送り先にある同名のアセットを消してから送ります。よろしいですか？",
+			"%sに対して、送信先にある同名のアセットを削除してから送信します。よろしいですか？",
 			"On %s, any asset with the same name at the destination will be deleted first. Continue?"), a.target()))
 		if err != nil {
 			return err
@@ -145,7 +145,7 @@ func (a *App) runOperation(cmd *cobra.Command, sc *spec.Command, args []string) 
 			verifying = false
 		} else if mark, markErr := a.newestErrorLogID(context.Background(), client, siteID); markErr != nil {
 			fmt.Fprintf(a.env.Err, i18n.T(
-				"--%s: ログを読めなかったので、書き出せたかどうかは確かめられません（%v）\n",
+				"--%s: ログを取得できなかったため、書き出しの成否を確認できません（%v）\n",
 				"--%s: could not read the log, so whether it publishes is unverified (%v)\n"),
 				verifyPublishFlag, markErr)
 			verifying = false
@@ -231,7 +231,7 @@ func checkAvailable(op *spec.Operation, apiVersion string) error {
 		return nil
 	}
 	return usagef(i18n.T(
-		"%s %s は Data API v%d 以降の操作です。接続先は %s なので送りません（MT の版とプロファイルの版を mtb profile show で確かめてください）",
+		"%s %s は Data API v%d 以降の操作です。接続先は %s のため送信しません（MT のバージョンとプロファイルのバージョンを mtb profile show で確認してください）",
 		"%s %s needs Data API v%d or later; the target speaks %s, so it was not sent (compare the MT version with the profile's, shown by mtb profile show)"),
 		op.Method, op.Path, op.Since, apiVersion)
 }
@@ -267,11 +267,11 @@ func missingPathParams(sc *spec.Command, values map[string]string) error {
 	for _, p := range op.PathParams {
 		if p.Name == "site_id" && values[p.Flag] == "" {
 			hint = i18n.T(
-				"\nサイトIDを毎回打ちたくなければ mtb profile set --site-id <ID> で既定にできます。",
+				"\nサイトIDを毎回指定しない場合は、mtb profile set --site-id <ID> で既定値を設定できます。",
 				"\nTo avoid typing the site ID every time, set a default with mtb profile set --site-id <ID>.")
 		}
 	}
-	return fmt.Errorf(i18n.T("%s が要ります（%s）%s", "%s is required (%s)%s"), strings.Join(missing, " "), op.Path, hint)
+	return fmt.Errorf(i18n.T("%s が必要です（%s）%s", "%s is required (%s)%s"), strings.Join(missing, " "), op.Path, hint)
 }
 
 // buildRequest はフラグから API リクエストを組み立てます。
@@ -282,7 +282,7 @@ func (a *App) buildRequest(cmd *cobra.Command, op *spec.Operation, pathValues ma
 		// パスに入る値が数値でないと、URL は組み立てられてしまい 404 として
 		// 返ってくる。原因が値の間違いだと分かりにくいので手元で弾く。
 		if p.Type == "integer" && !isInteger(value) {
-			return nil, usagef(i18n.T("--%s には数値が要ります: %q", "--%s takes a number: %q"), p.Flag, value)
+			return nil, usagef(i18n.T("--%s には数値を指定してください: %q", "--%s takes a number: %q"), p.Flag, value)
 		}
 		path = strings.ReplaceAll(path, "{"+p.Name+"}", url.PathEscape(value))
 	}
@@ -365,7 +365,7 @@ func (a *App) buildRequest(cmd *cobra.Command, op *spec.Operation, pathValues ma
 			// 送って中身が変わる事故が起きるので、気づけるようにする。
 			if op.Method == http.MethodPut && isEmptyJSONObject(payload) {
 				fmt.Fprintf(a.env.Err, i18n.T(
-					"警告: --%s が空のオブジェクトです。MT は指定しなかった関連（フォルダ・カテゴリなど）を外すことがあります\n",
+					"警告: --%s が空のオブジェクトです。MT は指定しなかった関連付け（フォルダ・カテゴリなど）を解除することがあります\n",
 					"Warning: --%s is an empty object. MT may clear the associations you left out (folders, categories and so on)\n"),
 					p.Flag)
 			}
@@ -402,7 +402,7 @@ func (a *App) readJSONValue(flag, value string) (string, error) {
 		raw = string(buf)
 	}
 	if !json.Valid([]byte(raw)) {
-		return "", usagef(i18n.T("--%s に渡した値が JSON として不正です", "the value passed to --%s is not valid JSON"), flag)
+		return "", usagef(i18n.T("--%s に指定した値が JSON として不正です", "the value passed to --%s is not valid JSON"), flag)
 	}
 	return raw, nil
 }
@@ -424,7 +424,7 @@ func (a *App) addPairs(pairs []string, flag string, into url.Values) error {
 	for _, pair := range pairs {
 		k, v, ok := strings.Cut(pair, "=")
 		if !ok {
-			return usagef(i18n.T("--%s は key=value の形で指定してください: %q", "--%s takes key=value: %q"), flag, pair)
+			return usagef(i18n.T("--%s は key=value の形式で指定してください: %q", "--%s takes key=value: %q"), flag, pair)
 		}
 		value, err := a.readValue(flag+" "+k, v)
 		if err != nil {
@@ -497,7 +497,7 @@ func (a *App) confirm(message string) (bool, error) {
 	}
 	if a.env.Prompt == nil || !a.env.Prompt.Interactive() {
 		return false, fmt.Errorf(i18n.T(
-			"確認が必要な操作です。意図した操作なら --yes を付けてください: %s",
+			"確認が必要な操作です。意図した操作であれば --yes を指定してください: %s",
 			"this operation needs confirmation; add --yes if it is what you intend: %s"), message)
 	}
 	return a.env.Prompt.Confirm(message, false)
@@ -521,7 +521,7 @@ func (a *App) printDryRun(op *spec.Operation, req *api.Request) error {
 	}
 	if isDestructive(op) {
 		fmt.Fprintln(a.env.Out, i18n.T(
-			"  （破壊的な操作です。実行するには --yes が要ります）",
+			"  （破壊的な操作です。実行するには --yes が必要です）",
 			"  (destructive operation; running it for real needs --yes)"))
 	}
 	return nil
@@ -596,7 +596,7 @@ func splitRepeated(flag, value string) ([]string, error) {
 	if strings.HasPrefix(value, "[") {
 		var items []any
 		if err := json.Unmarshal([]byte(value), &items); err != nil {
-			return nil, usagef(i18n.T("--%s に渡した値が JSON として不正です", "the value passed to --%s is not valid JSON"), flag)
+			return nil, usagef(i18n.T("--%s に指定した値が JSON として不正です", "the value passed to --%s is not valid JSON"), flag)
 		}
 		out := make([]string, 0, len(items))
 		for _, item := range items {

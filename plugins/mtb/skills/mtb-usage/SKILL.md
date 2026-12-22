@@ -2,7 +2,7 @@
 name: mtb-usage
 description: Build and edit a Movable Type site with the mtb CLI (Movable Type Builder) — list, create and update entries and pages, upload assets in bulk, manage categories, custom fields, content types and templates, keep templates in Git, trigger rebuilds, and switch between several MT servers with named profiles. Use when someone asks about a Movable Type site, an MT entry or article, publishing or rebuilding an MT blog, or calling the Movable Type Data API.
 license: MIT
-compatibility: Requires the `mtb` binary on PATH — run the mtb-install skill if it is missing. Needs a configured profile and a login (`mtb auth login`), which asks for the MT user's *Web Services Password* (the sign-in password on Data API v1/v2). Writes to a live CMS — entries created or deleted here are real.
+compatibility: Requires the `mtb` binary on PATH — run the mtb-install skill if it is missing. Needs a configured profile and a login (`mtb auth login`): on an MT 9 with the free mtb Connect plugin the user approves in the admin screen, otherwise it asks for the MT user's *Web Services Password* (the sign-in password on Data API v1/v2). Writes to a live CMS — entries created or deleted here are real.
 allowed-tools: Bash(mtb:*) Bash(jq:*) Bash(command:*) Read Write
 ---
 
@@ -175,7 +175,39 @@ without sending the token or session. Do not sign in again to make it pass unles
 confirms the new server is the one they want; `mtb auth status` shows the issuing URL.
 After `mtb profile set --base-url`, the user has to sign in again.
 
-**Do not run `mtb auth login` unattended.** It asks for a password. Ask the
+**If the MT has the mtb Connect plugin (free, MT 9+), no password is needed.**
+Run `mtb auth login --profile prod`: without a terminal it prints a URL and exits
+with code 2. Give the URL to the user — they open it, sign in, press Approve, and
+tell you the connection code (`mtbc-…`) the page shows. Then:
+
+```bash
+mtb auth login --profile prod --code mtbc-...
+```
+
+mtb finds the plugin through the admin screen URL (the profile's `--admin-url`, or
+one guessed from the Data API URL — register it when MT runs under PSGI at `…/admin`).
+When the user registers a profile interactively (`mtb profile add` with no `--base-url`),
+mtb Connect also tells mtb the Data API URL, so they only need the admin screen URL.
+
+If the MT lacks mtb Connect, the user can install it for free (see
+https://www.mtbcli.com/connect/) instead of issuing a Web Services Password.
+
+Pass on the confirmation code too (`確認コード: XXXX-XXXX` / `Confirmation code:`):
+the approval page shows the same code, and the user should approve only if they match.
+
+Web services that embed mtb (such as mtb studio) use `--callback-url <URL> --state <value>`
+instead: mtb prints the approval URL, confirmation code and expiry as JSON and exits 0, and
+mtb Connect sends the code to that URL after approval. Only URLs a system administrator listed
+in the mtb Connect settings (exact match) are accepted, and the callback must check that the
+returning browser is the one that started (by state) before running `--code`.
+
+Never open that URL and approve it yourself: the point is that the user sees what
+they grant. The code works only on this machine and profile, within 30 minutes of
+printing the URL; if it fails, start over with `mtb auth login`. To receive it in
+the browser on the user's own machine instead, run `mtb auth login --browser` in
+the background (it waits up to 10 minutes).
+
+**Without mtb Connect, do not run `mtb auth login` unattended.** It asks for a password. Ask the
 user to run it, or — if they want it automated — have them pipe the password in:
 
 ```bash
@@ -376,6 +408,8 @@ representative ones rather than dozens of links.
 | What you see | What to do |
 | --- | --- |
 | 401 on login | Ask the user to check the *web services* password (on v1/v2, the sign-in password) |
+| Exit 2 from `mtb auth login` with a URL | mtb Connect is waiting for the user's approval: hand them the URL, then `mtb auth login --code <code>` |
+| "not allowed to sign in to the Data API" / "not allowed to connect mtb" (mtb Connect) | MT settings, not mtb: a system administrator grants `sign_in_data_api` or adds the user in mtb Connect's settings |
 | Exit 5, "needs Data API vN or later" | Nothing was sent. The target's version lacks that operation; find another way, or confirm the profile's version (`mtb profile show`) matches the server |
 | 401 mid-session | `mtb auth login` again; the session expired |
 | 403 with a message | Permission, not a bug. Report which operation and let the user fix the role (`Only a system administrator`: no role is enough) |

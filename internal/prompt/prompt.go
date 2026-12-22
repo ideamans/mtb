@@ -79,7 +79,7 @@ func (t *Terminal) run(label string, field huh.Field) error {
 	err := huh.NewForm(huh.NewGroup(field)).
 		WithInput(t.In).
 		WithOutput(t.Out).
-		WithTheme(huh.ThemeBase()).
+		WithTheme(theme()).
 		Run()
 	if errors.Is(err, huh.ErrUserAborted) {
 		return ErrAborted
@@ -90,7 +90,7 @@ func (t *Terminal) run(label string, field huh.Field) error {
 // echo は答えを1行残します。huh は確定したフォームを画面から消すので、
 // 残さないと「どの URL で登録したか・どの版を選んだか」が後から見えません。
 func (t *Terminal) echo(label, value string) {
-	fmt.Fprintf(t.Out, "✔ %s: %s\n", label, value)
+	answered(t.Out, label, value)
 }
 
 // Line は1行を読みます。既定値は入力欄に最初から入っていて、そのまま

@@ -62,7 +62,7 @@ func (a *App) logWarn(err error) {
 		return
 	}
 	a.logWarned = true
-	fmt.Fprintf(a.env.Err, i18n.T("警告: ログを書けません: %v\n", "warning: cannot write the log: %v\n"), err)
+	fmt.Fprintf(a.env.Err, i18n.T("警告: ログを書き込めません: %v\n", "warning: cannot write the log: %v\n"), err)
 }
 
 func (a *App) runLogOn() bool {
@@ -273,15 +273,15 @@ func (a *App) newLogsCmd() *cobra.Command {
 	var f logsFilter
 	cmd := &cobra.Command{
 		Use:   "logs",
-		Short: i18n.T("mtb の動作ログを見る（接続の失敗・送り直し・終了コード）", "Show mtb's operation log (connection failures, retries, exit codes)"),
+		Short: i18n.T("mtb の動作ログを表示する（接続の失敗・再送・終了コード）", "Show mtb's operation log (connection failures, retries, exit codes)"),
 		Long: i18n.T(
-			"mtb は実行のたびに、何が起きたかを手元の動作ログ（JSON Lines）に残します。\n"+
-				"起動・接続先の解決・送信の試み（失敗の種類 dns / tcp / tls / timeout / http）・送り直し・終了コード。\n"+
-				"既定では直近24時間の警告とエラーだけを出します。--run で1回の実行をすべて追えます\n"+
-				"（同じ ID が監査ログ mtb history にも入っています）。\n\n"+
-				"置き場は設定ディレクトリの logs/run/（MTB_LOG_DIR で logs/ ごと移せます。MTB_LOG=off で残さない）。\n"+
-				"MTB_LOG_LEVEL=debug なら、伏せたヘッダと切り詰めた本文も残します。\n"+
-				"2日以上前のファイルは gzip で圧縮し、30日より前のものは自動で消します。",
+			"mtb は実行のたびに、処理の内容をローカルの動作ログ（JSON Lines）に記録します。\n"+
+				"起動・接続先の解決・送信の試み（失敗の種類 dns / tcp / tls / timeout / http）・再送・終了コード。\n"+
+				"既定では直近24時間の警告とエラーだけを表示します。--run で1回の実行をすべて追跡できます\n"+
+				"（同じ ID が監査ログ mtb history にも記録されています）。\n\n"+
+				"保存場所は設定ディレクトリの logs/run/（MTB_LOG_DIR で logs/ ごと移動できます。MTB_LOG=off で記録しない）。\n"+
+				"MTB_LOG_LEVEL=debug の場合は、マスクしたヘッダと切り詰めた本文も記録します。\n"+
+				"2日以上前のファイルは gzip で圧縮し、30日より前のものは自動で削除します。",
 			"mtb records what happened on every run in a local operation log (JSON Lines):\n"+
 				"start, connection target, each request attempt (failure class dns / tcp / tls / timeout / http), retries and the exit code.\n"+
 				"By default this shows warnings and errors from the last 24 hours. Use --run to follow one run in full\n"+
@@ -299,20 +299,20 @@ func (a *App) newLogsCmd() *cobra.Command {
 		},
 	}
 	fl := cmd.Flags()
-	fl.StringVar(&f.since, "since", "", i18n.T("この時刻以降（既定 24h。--run を付けたら全期間）", "from this time (default 24h; all time with --run)"))
-	fl.StringVar(&f.level, "level", "", i18n.T("この重さ以上 debug|info|warn|error|all（既定 warn。--run を付けたら all）", "this level and above: debug|info|warn|error|all (default warn; all with --run)"))
+	fl.StringVar(&f.since, "since", "", i18n.T("この時刻以降（既定 24h。--run を指定した場合は全期間）", "from this time (default 24h; all time with --run)"))
+	fl.StringVar(&f.level, "level", "", i18n.T("このレベル以上 debug|info|warn|error|all（既定 warn。--run を指定した場合は all）", "this level and above: debug|info|warn|error|all (default warn; all with --run)"))
 	fl.StringVar(&f.run, "run", "", i18n.T("1回の実行の ID（mtb history にも出ます）", "the ID of one run (also shown by mtb history)"))
-	fl.IntVar(&f.limit, "limit", 100, i18n.T("新しい方から何件出すか（0 で全部）", "how many of the newest to show (0 for all)"))
+	fl.IntVar(&f.limit, "limit", 100, i18n.T("新しいものから表示する件数（0 ですべて）", "how many of the newest to show (0 for all)"))
 	fl.StringArrayVar(&f.grep, "grep", nil, grepHelp())
 	fl.BoolVar(&f.count, "count", false, countHelp())
 	// --profile（全体のフラグ）は、その接続先を使った実行だけに絞る
 	cmd.AddCommand(&cobra.Command{
 		Use:   "path",
-		Short: i18n.T("動作ログの置き場を表示する", "Print where the operation log is kept"),
+		Short: i18n.T("動作ログの保存場所を表示する", "Print where the operation log is kept"),
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !a.runLogOn() {
-				fmt.Fprintln(a.env.Err, i18n.T("動作ログは残していません（MTB_LOG=off）", "the operation log is off (MTB_LOG=off)"))
+				fmt.Fprintln(a.env.Err, i18n.T("動作ログは記録していません（MTB_LOG=off）", "the operation log is off (MTB_LOG=off)"))
 				return nil
 			}
 			fmt.Fprintln(a.env.Out, a.logStore().KindDir(logs.Run))
@@ -341,7 +341,7 @@ func (a *App) runLogs(f logsFilter, profile string) error {
 	if levelArg != "" && !strings.EqualFold(levelArg, "all") {
 		r, ok := levelRank[strings.ToLower(levelArg)]
 		if !ok {
-			return usagef("%s", i18n.T("--level は debug|info|warn|error|all のどれかです", "--level must be one of debug|info|warn|error|all"))
+			return usagef("%s", i18n.T("--level は debug|info|warn|error|all のいずれかです", "--level must be one of debug|info|warn|error|all"))
 		}
 		minLevel = r
 	}

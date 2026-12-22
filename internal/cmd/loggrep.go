@@ -17,12 +17,12 @@ import (
 
 func grepHelp() string {
 	return i18n.T(
-		"中身（パス・パラメータ・作業の説明・エラーなど全部）に含まれる語で絞る。大文字小文字を区別しない。空白区切り・繰り返しはすべてを含むもの",
+		"内容（パス・パラメータ・作業の説明・エラーなどすべて）に含まれる語で絞り込む。大文字小文字は区別しない。空白区切り・繰り返し指定の場合はすべてを含むもの",
 		"filter by words found anywhere in the entry (path, parameters, note, error and so on); case-insensitive; space-separated or repeated words must all match")
 }
 
 func countHelp() string {
-	return i18n.T("該当する件数だけを出す（--limit は効かない）", "print only the number of matches (ignores --limit)")
+	return i18n.T("該当件数だけを出力する（--limit は無視される）", "print only the number of matches (ignores --limit)")
 }
 
 // grepWords は --grep の値を小文字の語に分けます。

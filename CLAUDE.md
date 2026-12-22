@@ -174,7 +174,10 @@ Data API を薄く包むことではない。**API の形をそのまま利用�
 
 **対話入力の描画は charmbracelet/huh**（`prompt.Terminal`）。素の1行読みだと矢印キーが
 `^[[D` のまま入っていた。huh は確定したフォームを画面から消すので、答えは `✔ 項目: 値` の
-1行で残している（パスワードは伏せ字）。選択肢は `Prompter.Select`。
+1行で残している（パスワードは伏せ字）。選択肢は `Prompter.Select`。色は `internal/prompt/theme.go`（差し色は
+ロゴの緑だけ。色数を増やさない）。入力欄の外でも、**利用者がいま注目すべき値だけ**を強調する
+（開く URL は `prompt.Link`、確かめる値は `prompt.Strong`、照合する確認コードは黄色の `prompt.VerifyBadge`）。
+どれも色の無い出力先では素の文字を返すので、パイプやテストの出力は変わらない。何でも強調すると効かなくなる
 
 `internal/cmd/harness_test.go` がこれらを一式差し替えた CLI を組む。
 新しいコマンドのテストはそこに乗せる。

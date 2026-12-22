@@ -74,7 +74,7 @@ func (a *App) verifySweeping(ctx context.Context, s sweepingOp, siteID, given st
 	}
 	if given == "" {
 		return usagef(i18n.T(
-			"この操作は %s を失います。実行するなら --%s %q を付けてください（%s サイトID %s）",
+			"この操作では %s が失われます。実行する場合は --%s %q を指定してください（%s サイトID %s）",
 			"this operation destroys %s. To go ahead, add --%s %q (on %s, site ID %s)"),
 			s.what(), confirmFlag, name, a.target(), siteID)
 	}

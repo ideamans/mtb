@@ -67,43 +67,43 @@ func (e *Error) Hint() string {
 	switch e.Status {
 	case http.StatusUnauthorized:
 		return i18n.T(
-			"セッションが切れている可能性があります。mtb auth login をやり直してください。",
-			"The session may have expired. Sign in again with: mtb auth login")
+			"セッションが無効になっています（MT 側でサインアウトしたか、セッションが削除された可能性があります）。mtb auth login で再度サインインしてください（MT に mtb Connect があれば、管理画面で許可するだけで完了します）。",
+			"The session is no longer valid (you may have signed out in Movable Type, or the session was removed). Sign in again with mtb auth login (with mtb Connect on the Movable Type, approving in the admin screen is enough).")
 	case http.StatusForbidden:
 		switch {
 		case e.Message == "" || e.Message == "Forbidden":
 			return i18n.T(
-				"そのサイトの Data API が無効になっている可能性があります（新しく作ったサイトは無効で始まり、システム管理者だけが素通りします）。管理画面のサイトの設定「Webサービス」で有効にしてください（mtb-pro があれば mtb sites data-api update <サイトID> --enabled true）。有効なら、このユーザーのロールを確認してください。",
+				"そのサイトの Data API が無効になっている可能性があります（新しく作成したサイトは初期状態で無効で、システム管理者だけは制限を受けません）。管理画面のサイトの設定「Webサービス」で有効にしてください（mtb-pro があれば mtb sites data-api update <サイトID> --enabled true）。有効なら、このユーザーのロールを確認してください。",
 				"The site's Data API may be disabled (new sites start disabled and only system administrators bypass it). Enable it in the site's Web Services settings in the admin screen (with mtb-pro: mtb sites data-api update <site-id> --enabled true). If it is enabled, check this user's role.")
 		case strings.Contains(e.Message, "turned off"):
 			// サーバの設定でわざと閉じてある（mtb-pro の MtbPro の運用時の設定など）。
 			// 文面に「システム管理者が開けられる」とあっても、下の管理者の助言を出さない
 			// （管理者のプロファイルでも通らないのに、エージェントが持ち替えて遠回りする）
 			return i18n.T(
-				"サーバの設定でこの操作は止められています。権限の問題ではないので、プロファイルやロールを変えても通りません。開けるかどうかは MT の管理者が決めることなので、利用者に伝えてください。",
+				"サーバの設定でこの操作は止められています。権限の問題ではないので、プロファイルやロールを変えても通りません。許可するかどうかは MT の管理者が判断することなので、利用者に伝えてください。",
 				"The server has this operation turned off on purpose. It is not a permission problem: another profile or role will not get through. Whether to turn it on is the MT administrator's decision, so tell the user.")
 		case strings.Contains(e.Message, "limited to the users listed"):
 			// MtbPro を使えるユーザーが管理画面で絞られている（構築者だけ）。ロールの問題ではなく、
 			// 別のシステム管理者のプロファイルに持ち替えて通すのは、絞った意図をくぐることになる
 			return i18n.T(
-				"MtbPro を使えるユーザーが、MT の管理画面のプラグイン設定で絞られています。ロールの問題ではありません。ほかのプロファイルに持ち替えて回避せず、使えるようにするかを利用者に確かめてください（Data API からは変えられません）。",
+				"MtbPro を使えるユーザーが、MT の管理画面のプラグイン設定で絞られています。ロールの問題ではありません。別のプロファイルに切り替えて回避せず、使用を許可するかどうかを利用者に確認してください（Data API からは変えられません）。",
 				"MtbPro is limited to certain users in the plugin settings of the MT admin screen. It is not a role problem. Do not work around it with another profile; ask the user whether to allow this user (it cannot be changed through the Data API).")
 		case strings.Contains(e.Message, "is disabled") && strings.Contains(e.Message, "can turn it on in the admin screen"):
 			// スイッチが OFF で、管理画面で ON にできる（MtbPro 0.5 からのスイッチの2段のうち、システム管理者の段）。
 			// Data API からは変えられないので、エージェントは開けずに利用者に伝える
 			return i18n.T(
-				"この機能はスイッチで止められています（既定は OFF）。権限の問題ではありません。システム管理者が MT の管理画面（メッセージにある場所）で ON にできます。Data API からは変えられないので、ON にするかどうかを利用者に確かめてください。",
+				"この機能はスイッチで止められています（既定は OFF）。権限の問題ではありません。システム管理者が MT の管理画面（メッセージにある場所）で ON にできます。Data API からは変えられないので、ON にするかどうかを利用者に確認してください。",
 				"This feature is switched off (off by default). It is not a permission problem. A system administrator can switch it on in the MT admin screen (where the message says). It cannot be changed through the Data API, so ask the user whether to switch it on.")
 		case strings.Contains(e.Message, "mt-config.cgi"):
 			// MT の設定で無効になっている（mtb-pro の MtbPro のスイッチをサーバの管理者が mt-config.cgi か環境変数で
 			// OFF に固定したときなど。管理画面では変えられない）。
 			// 文面がどの設定かを言っているので、ロールの助言を出さない（見当違いの方へ行かせない）
 			return i18n.T(
-				"MT のサーバの設定（mt-config.cgi）で無効になっています。権限の問題ではありません。メッセージにある設定を足せるのは MT のサーバの管理者なので、利用者に伝えてください。",
+				"MT のサーバの設定（mt-config.cgi）で無効になっています。権限の問題ではありません。メッセージにある設定を追加できるのは MT のサーバの管理者なので、利用者に伝えてください。",
 				"It is disabled in the MT server's configuration (mt-config.cgi). It is not a permission problem. Only the MT server's administrator can add the setting named in the message, so tell the user.")
 		case strings.Contains(e.Message, "Only a system administrator"):
 			return i18n.T(
-				"システム管理者だけができる操作です。ロールでは足りないので、システム管理者のプロファイルで実行してください。",
+				"システム管理者だけができる操作です。ロールでは権限が不足するため、システム管理者のプロファイルで実行してください。",
 				"Only a system administrator can do this; no role is enough. Run it with a system administrator's profile.")
 		}
 		return i18n.T(

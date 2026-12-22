@@ -308,12 +308,11 @@ func TestProfileAddDetectsNewestVersion(t *testing.T) {
 	}
 }
 
-// 対話できれば、見つけた版を選んだ状態で一覧を出し、古い版にも下げられる。
-// 見つけた版より新しいものは出さない（選んでも使えない）。
-func TestProfileAddLetsUserPickVersion(t *testing.T) {
+// 対話できても版は選ばせず、見つけたいちばん新しい版をそのまま使う（古い版をあえて使う理由はまず無い）。
+func TestProfileAddUsesDetectedVersionWithoutAsking(t *testing.T) {
 	h := newHarness(t, withoutProfile())
 	h.prompt.NotInteractive = false
-	h.prompt.Selects = []string{"v2"}
+	h.prompt.Selects = []string{"v2"} // 聞かれたら v2 を選ぶ（聞かれないこと）
 	h.prompt.Confirms = []bool{false}
 	h.reply(versionInvalid(), versionInvalid(), versionInvalid(), versionInvalid(),
 		okJSON(`{"items":[]}`))
@@ -321,16 +320,11 @@ func TestProfileAddLetsUserPickVersion(t *testing.T) {
 	h.mustRun("profile", "add", "mt6", "--base-url", "https://old.example.com/mt/mt-data-api.cgi")
 
 	f, _ := h.store.Load()
-	if got := f.Profiles["mt6"].APIVersion; got != "v2" {
-		t.Errorf("APIVersion = %q, want v2", got)
+	if got := f.Profiles["mt6"].APIVersion; got != "v3" {
+		t.Errorf("APIVersion = %q, want v3", got)
 	}
-	h2 := newHarness(t, withoutProfile())
-	h2.prompt.NotInteractive = false
-	h2.prompt.Selects = []string{"v4"}
-	h2.reply(versionInvalid(), versionInvalid(), versionInvalid(), versionInvalid(),
-		okJSON(`{"items":[]}`))
-	if err := h2.run("profile", "add", "mt6", "--base-url", "https://old.example.com/mt/mt-data-api.cgi"); err == nil {
-		t.Error("サーバに無い v4 を選べました")
+	if len(h.prompt.Selects) != 1 {
+		t.Error("版を選ばせています")
 	}
 }
 

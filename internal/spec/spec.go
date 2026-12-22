@@ -143,7 +143,7 @@ func Load() (*Spec, error) {
 	once.Do(func() {
 		s := &Spec{}
 		if err := json.Unmarshal(raw, s); err != nil {
-			lofErr = fmt.Errorf(i18n.T("埋め込みAPI定義を読めません: %w", "cannot read the embedded API definition: %w"), err)
+			lofErr = fmt.Errorf(i18n.T("埋め込みAPI定義を読み込めません: %w", "cannot read the embedded API definition: %w"), err)
 			return
 		}
 		loaded = s

@@ -186,13 +186,13 @@ type OriginMismatchError struct {
 func (e *OriginMismatchError) Error() string {
 	if e.Origin == "" {
 		return fmt.Sprintf(i18n.T(
-			"プロファイル %s に保存した認証情報は、どの接続先で発行したものか記録がありません。%s には送りません。この接続先で mtb auth login し直してください",
+			"プロファイル %s に保存した認証情報は、どの接続先で発行したものか記録がありません。%s には送信しません。この接続先で mtb auth login を実行し直してください",
 			"the credentials stored for profile %s do not record which server issued them, so they are not sent to %s; sign in again for this server with mtb auth login"),
 			e.Profile, e.BaseURL)
 	}
 	return fmt.Sprintf(i18n.T(
-		"プロファイル %s に保存した認証情報は %s で発行したもので、いまの接続先 %s には送りません。"+
-			"この接続先を使うなら mtb auth login でサインインし直し、意図しない接続先なら --base-url・MTB_BASE_URL・.env を確かめてください（mtb profile show）",
+		"プロファイル %s に保存した認証情報は %s で発行したもので、現在の接続先 %s には送信しません。"+
+			"この接続先を使う場合は mtb auth login でサインインし直し、意図しない接続先であれば --base-url・MTB_BASE_URL・.env を確認してください（mtb profile show）",
 		"the credentials stored for profile %s were issued by %s and are not sent to the current server %s. "+
 			"To use this server, sign in again with mtb auth login; if it is not the server you meant, check --base-url, MTB_BASE_URL and .env (mtb profile show)"),
 		e.Profile, e.Origin, e.BaseURL)

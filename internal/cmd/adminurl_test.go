@@ -123,9 +123,9 @@ func TestProfileAddAsksAdminURLFirst(t *testing.T) {
 	h.prompt.NotInteractive = false
 	// 管理画面はアドレス欄から貼ったもの、Data API は Enter だけ（推測を採る）
 	h.prompt.Lines = []string{"https://new.example.com/cgi-bin/mt/mt.cgi?__mode=dashboard&blog_id=1", ""}
-	h.prompt.Confirms = []bool{false}
+	h.reply(noConnect)
 
-	h.mustRun("profile", "add", "new", "--api-version", "v7")
+	_ = h.run("profile", "add", "new", "--api-version", "v7") // サインインはユーザー名が無くて止まる
 
 	if len(h.prompt.Asked) < 2 || !strings.Contains(h.prompt.Asked[0], "管理画面") || !strings.Contains(h.prompt.Asked[1], "Data API") {
 		t.Fatalf("聞く順番: %v", h.prompt.Asked)
@@ -140,14 +140,13 @@ func TestProfileAddAsksAdminURLFirst(t *testing.T) {
 	}
 }
 
-// 管理画面を聞いたのに Data API の URL を入れたら、それを Data API の既定値に回す
+// 管理画面を聞いたのに Data API の URL を入れたら、それを Data API の URL として使い、管理画面は推測する
 func TestProfileAddAdminPromptGivenDataAPIURL(t *testing.T) {
 	h := newHarness(t, withoutProfile())
 	h.prompt.NotInteractive = false
-	h.prompt.Lines = []string{"https://new.example.com/mt/mt-data-api.cgi", ""}
-	h.prompt.Confirms = []bool{false}
+	h.prompt.Lines = []string{"https://new.example.com/mt/mt-data-api.cgi"}
 
-	h.mustRun("profile", "add", "new", "--api-version", "v7")
+	_ = h.run("profile", "add", "new", "--api-version", "v7")
 
 	f, _ := h.store.Load()
 	p := f.Profiles["new"]

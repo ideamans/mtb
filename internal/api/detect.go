@@ -39,7 +39,7 @@ func (c *Client) DetectVersion(ctx context.Context, max int) (int, error) {
 				return v, nil
 			}
 			return 0, errors.New(i18n.T(
-				"Data API の応答ではありません（URL が mt-data-api.cgi を指しているか確かめてください）",
+				"Data API の応答ではありません（URL が mt-data-api.cgi を指しているか確認してください）",
 				"the response is not from the Data API (check that the URL points at mt-data-api.cgi)"))
 		}
 		e, ok := AsError(err)
@@ -50,7 +50,7 @@ func (c *Client) DetectVersion(ctx context.Context, max int) (int, error) {
 		// それを丸ごと見せても役に立たないので、URL の取り違えだと言う。
 		if e.Message == "" {
 			return 0, fmt.Errorf(i18n.T(
-				"HTTP %d が返り、Data API の応答ではありません（URL が mt-data-api.cgi を指しているか確かめてください）",
+				"HTTP %d が返り、Data API の応答ではありません（URL が mt-data-api.cgi を指しているか確認してください）",
 				"got HTTP %d, which is not a Data API response (check that the URL points at mt-data-api.cgi)"), e.Status)
 		}
 		// 新しすぎる版は 400、古い MT が経路を知らない版は 404 で返ることがある。
@@ -60,7 +60,7 @@ func (c *Client) DetectVersion(ctx context.Context, max int) (int, error) {
 		last = err
 	}
 	return 0, fmt.Errorf(i18n.T(
-		"どの版（v1〜v%d）でも応答がありません: %w",
+		"どのバージョン（v1〜v%d）でも応答がありません: %w",
 		"no version (v1 to v%d) answered: %w"), max, last)
 }
 
