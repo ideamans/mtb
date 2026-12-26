@@ -92,6 +92,7 @@ func TestConnectLoopback(t *testing.T) {
 		return url.Values{"code": {testConnectCode}, "state": {q.Get("state")}}
 	}, stray: []url.Values{{"code": {"mtbc-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"}, "state": {"wrong"}}}}
 	h.env.License = sys
+	h.env.GOOS = "darwin" // Linux で DISPLAY が無いとリモート方式になる（CI は Linux）
 	h.reply(connectInfo, connectToken("bob"))
 	h.mustRun("auth", "login")
 	if len(sys.opened) != 1 || !strings.Contains(sys.opened[0], "callback=http%3A%2F%2F127.0.0.1%3A5555%2Fcallback") {
@@ -222,6 +223,7 @@ func TestProfileAddGuidedWithConnect(t *testing.T) {
 		return url.Values{"code": {testConnectCode}, "state": {q.Get("state")}}
 	}}
 	h.env.License = sys
+	h.env.GOOS = "darwin" // ブラウザを開ける端末として試す（CI は DISPLAY の無い Linux）
 	h.reply(connectInfo, connectTokenAt("alice", "https://cms.example.com/cgi/mt-data-api.cgi"),
 		okJSON(`{"totalResults":1,"items":[{"id":"list_endpoints"}]}`))
 
@@ -311,6 +313,7 @@ func TestProfileAddGuidedRejectsOtherHostDataAPIURL(t *testing.T) {
 		h.env.License = &fakeSystem{reply: func(q url.Values) url.Values {
 			return url.Values{"code": {testConnectCode}, "state": {q.Get("state")}}
 		}}
+		h.env.GOOS = "darwin" // ブラウザを開ける端末として試す（CI は DISPLAY の無い Linux）
 		h.reply(connectInfo, connectTokenAt("alice", evil), endpointsOK)
 
 		h.mustRun("profile", "add", "prod")
