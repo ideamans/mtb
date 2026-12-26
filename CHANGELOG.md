@@ -13,6 +13,10 @@ mtb の版ごとの変更です。GitHub Releases のリリースノートは、
 
 ## [Unreleased]
 
+### 資料
+
+- `mtb llm`: mtb Connect 0.2.0 以上は、許可する戻り先の既定値が mtb studio の戻り先（`https://studio.mtbcli.com/connect/callback`）であることを追記
+
 ## [1.1.0] - 2026-12-22
 
 ### 追加

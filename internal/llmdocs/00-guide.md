@@ -214,8 +214,8 @@ mtb auth login --profile prod --code mtbc-…   # 受け取ったコードで済
 - mtb Connect が教える Data API の URL が管理画面と別のホスト・プロトコルなら、mtb は自動では採らない（`mtb profile add` で確認が出る）
 - **Web サービスに組み込むとき（mtb studio など）は `--callback-url <URL> --state <値>`。** 許可の URL・確認コード・有効期限を
   JSON で標準出力に出して終了コード 0。許可すると、mtb Connect が接続コードを戻り先へ `?code=…&state=…` で送るので、
-  受け取った側が `mtb auth login --code` で済ませる。**戻り先は MT のシステム管理者が mtb Connect の設定で許可した URL
-  （完全一致）だけ**で、それ以外は許可画面がエラーになる。**戻り先は、戻ってきたブラウザが接続を始めたブラウザと同じかを
+  受け取った側が `mtb auth login --code` で済ませる。**戻り先は mtb studio の `https://studio.mtbcli.com/connect/callback`（mtb Connect 0.2.0 以上は設定「許可する戻り先の URL」の既定値）か、
+  MT のシステム管理者が mtb Connect の設定で許可した URL（完全一致）だけ**で、それ以外は許可画面がエラーになる。**戻り先は、戻ってきたブラウザが接続を始めたブラウザと同じかを
   state で確かめること**（確かめないと、他人に許可させたリンクのコードが攻撃者の作業環境に入る）
 - **URL は利用者に開いてもらう。** エージェントが自分のブラウザで開いて許可しない（利用者の権限を渡す操作なので、
   本人が許可画面を見て押すことに意味がある）
