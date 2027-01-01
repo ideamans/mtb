@@ -4,3 +4,6 @@
 /gen-spec
 /gen-skilldocs
 /gen-llmdocs
+# conformance/generate.py の生成物（商用の拡張 mtb-pro の資料の引用を含む）
+/conformance/cases.json
+/conformance/operations.json

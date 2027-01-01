@@ -1,0 +1,78 @@
+{
+ "about": "mtb（CLI）と mtb MCP が同じことをできる、の抽象要件。どちらの実装の言葉も使わない。generate.py がここと操作の定義（spec.json）から事例を導き、verify.py が両者の観測を突き合わせる",
+ "traits": {
+  "rebuild": ["GET /publish/entries", "GET /publish/contentData"],
+  "publishing": [
+   "POST /sites/{site_id}/entries", "PUT /sites/{site_id}/entries/{entry_id}", "DELETE /sites/{site_id}/entries/{entry_id}",
+   "POST /sites/{site_id}/pages", "PUT /sites/{site_id}/pages/{page_id}", "DELETE /sites/{site_id}/pages/{page_id}",
+   "POST /sites/{site_id}/templates/{template_id}/publish",
+   "POST /sites/{site_id}/contentTypes/{content_type_id}/data", "PUT /sites/{site_id}/contentTypes/{content_type_id}/data/{content_data_id}", "DELETE /sites/{site_id}/contentTypes/{content_type_id}/data/{content_data_id}"
+  ],
+  "sweeping": ["DELETE /sites/{site_id}", "DELETE /sites/{site_id}/logs", "POST /sites/{site_id}/themes/{theme_id}/apply", "POST /sites/{site_id}/refresh_templates"],
+  "preview": {
+   "POST /sites/{site_id}/templates/{template_id}/preview": "template",
+   "POST /sites/{site_id}/entries/{entry_id}/preview": "entry",
+   "POST /sites/{site_id}/pages/{page_id}/preview": "page",
+   "POST /sites/{site_id}/contentTypes/{content_type_id}/data/{content_data_id}/preview": "content_data"
+  }
+ },
+ "requirements": [
+  {"id": "R01", "over": "全操作", "must": "操作を1つ指定すると、定義どおりのメソッドとパスの要求が1つだけ、Data API に届く。渡していない引数は届かない"},
+  {"id": "R02", "over": "全操作 × 全引数", "must": "渡した引数は、その名前で、値を変えずに届く（日本語・記号・タグ・真偽値・入れ子・繰り返しを含む）"},
+  {"id": "R03", "over": "全操作 × パスの引数", "must": "パスの引数が欠けていれば、何も届けずに断る"},
+  {"id": "R04", "over": "全操作 × 整数のパスの引数", "must": "整数でない値なら、何も届けずに断る"},
+  {"id": "R05", "over": "本体を取る全操作", "must": "本体を項目ごとの指定で組み立てられる。土台の本体に重ねられ、ほかの項目は残る"},
+  {"id": "R06", "over": "組み立ての規則", "must": "入れ子を作る・既存の値の下には作れない・名前の形が正しくなければ断る"},
+  {"id": "R07", "over": "全操作", "must": "応答の項目を絞れる。サーバーが絞れる操作ではサーバーに渡し、そうでなければ受け取ってから絞る"},
+  {"id": "R08", "over": "全操作", "must": "応答から1つの値を、道の指定で取り出せる。文字列は飾らずに返る"},
+  {"id": "R09", "over": "取り出しの規則", "must": "無い項目・配列の範囲外・これ以上たどれない道は、失敗として伝える"},
+  {"id": "R10", "over": "ページのある全操作", "must": "1回の指定で全ページを集め、件数を集めた数に直して1つの応答にする。空のページで必ず止まる"},
+  {"id": "R11", "over": "再構築の全操作", "must": "残り（restIds）が無くなるまで、startTime を引き継いで呼び直す（残りの並び順は問わない）。進まなくなれば、書き出しの失敗として伝える"},
+  {"id": "R12", "over": "書き出しを伴う全操作", "must": "頼めば、送る前後のエラーログを比べ、増えていれば「保存はできたが書き出しに失敗」と、成功とも失敗とも区別して伝える"},
+  {"id": "R13", "over": "アセットを置く全操作", "must": "頼めば、送り先の URL まで一致する同名のアセットだけを消してから置く"},
+  {"id": "R14", "over": "ファイルを取る全操作", "must": "ファイルの中身（バイト列）と名前が変わらずに届き、ほかの引数も届く"},
+  {"id": "R15", "over": "ファイルを取る全操作", "must": "複数のファイルを1回の頼みで送れる。下の階層は送り先のパスに写し、隠しファイルは送らない。失敗したらそこで止まる"},
+  {"id": "R16", "over": "入れ物ごと壊す全操作", "must": "対象の名前を添えなければ、または違えば、壊す要求を届けずに断る"},
+  {"id": "R17", "over": "消す全操作", "must": "消すつもりだと明示しなければ、何も届けずに断る。明示すれば届く"},
+  {"id": "R18", "over": "全操作", "must": "頼めば、送らずに、送るはずだったメソッド・パス・引数を示す"},
+  {"id": "R19", "over": "全操作", "must": "サーバーが断ったら、状態の番号と理由の文が伝わり、成功と区別できる"},
+  {"id": "R20", "over": "読み書きの両方", "must": "定義に無い引数も、明示すれば届く"},
+  {"id": "R21", "over": "MT にある任意のエンドポイント", "must": "操作の表に無いエンドポイント（ほかのプラグインのもの）も、その ID で呼べる。消すものには R17 が及ぶ"},
+  {"id": "R22", "over": "ID を取る全プレビュー", "must": "本体を省けば、保存済みの原稿（変換前）を取ってきて添える。渡せば渡したものが勝つ"},
+  {"id": "R23", "over": "よくある取り違え", "must": "MT が黙って受け付ける取り違えは、送ったうえで警告する。正しければ警告しない"},
+  {"id": "R24", "over": "書き込み", "must": "何の作業かの説明を添えられ、監査ログに残る形で届く"},
+  {"id": "R25", "over": "手引きの全章", "must": "作業の手引き（罠の一覧を含む）の同じ章を読める"},
+  {"id": "R26", "over": "管理画面の全種類", "must": "対象の管理画面の URL を、通信せずに求められる"},
+  {"id": "R27", "over": "読み取り", "must": "応答のバイト列を、変えずにファイルに保存できる（JSON でないものを含む）"}
+ ],
+ "surface": {
+  "generatedFlags": {"all": "R10", "confirm": "R16", "dir": "R15", "fields": "R07", "form": "R20", "query": "R20", "replace": "R13", "set": "R05", "set-json": "R05", "wait": "R11"},
+  "globalFlags": {
+   "extract": "R08", "dry-run": "R18", "yes": "R17", "verify-publish": "R12", "audit-note": "R24", "out": "R27", "llm": "R25",
+   "format": "-応答の見た目だけ。値は変わらない", "compact": "-応答の見た目だけ", "verbose": "-手元の表示だけ", "lang": "-文言の言語だけ",
+   "profile": "-接続先は MCP の接続そのものが決める", "base-url": "-接続先は MCP の接続そのものが決める", "client-id": "-サインインの方式の違い",
+   "timeout": "-手元から MT までの待ち時間。MCP は MT の中から呼ぶ",
+   "insecure": "-TLS の検証は MCP クライアントの持ち場", "method-override": "-PUT・DELETE を通さない経路のための送り方の違い。MCP は MT の中から呼ぶので要らない"
+  },
+  "commands": {
+   "api": "R21", "call": "R21", "llm": "R25", "admin-url": "R26",
+   "dump": "+sites.list・各 list（all）・templates.get をファイルに保存（R10・R27）",
+   "sites templates pull": "+sites.templates.list（all）と sites.templates.get をファイルに保存（R10・R27）",
+   "sites templates push": "+ファイルの中身を template.text に入れて sites.templates.update（R05・R14）",
+   "auth login": "-MCP は OAuth の許可で代える（e2e/run.py）", "auth logout": "-同上", "auth refresh": "-同上", "auth status": "-同上",
+   "profile add": "-接続の登録は MCP クライアントの持ち場", "profile list": "-同上", "profile remove": "-同上", "profile set": "-同上", "profile show": "-同上", "profile use": "-同上",
+   "extensions catalog add": "-手元への拡張の導入。MCP は MT に入っている MtbPro の操作をそのまま出す", "extensions catalog list": "-同上", "extensions catalog remove": "-同上", "extensions catalog update": "-同上",
+   "extensions check": "-同上", "extensions install": "-同上", "extensions list": "-同上", "extensions search": "-同上", "extensions show": "-同上", "extensions uninstall": "-同上", "extensions update": "-同上", "extensions validate": "-同上",
+   "history": "-手元の記録。サーバー側の監査ログ（audit-logs.list）は操作として呼べる", "history list": "-同上", "history path": "-同上", "logs": "-手元の動作ログ", "logs path": "-同上",
+   "license activate": "-手元の端末のライセンス", "license deactivate": "-同上", "license set": "-同上", "license status": "-同上",
+   "upgrade": "-手元のバイナリの更新", "version": "-手元のバイナリの版"
+  }
+ },
+ "deviations": [
+  {"id": "D1", "what": "値の @ファイル名・-（標準入力）", "why": "MCP では MT のサーバーのファイルを読ませることになる。代わりに、ファイルの受け渡し口に中身を送る（R14・R15・R27 で同じ結果になることを確かめる）"},
+  {"id": "D2", "what": "重なる項目の指定（a と a.b）", "why": "JSON のオブジェクトには順序が無い。MCP は断る"},
+  {"id": "D3", "what": "先頭が _ の、定義に無い引数（__method など）", "why": "許可した操作の枠を越えられる。MCP は断る"},
+  {"id": "D4", "what": "認証・トークンのエンドポイントを ID で呼ぶこと", "why": "MCP の接続から別の認証情報を作らせない"},
+  {"id": "D5", "what": "パスの引数に / を含む値", "why": "CLI は %2F にして送り、MT は 404 を返す。MCP は送らずに断る。どちらも実行されない"}
+ ]
+}

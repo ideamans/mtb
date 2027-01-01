@@ -280,6 +280,8 @@ make check            # go generate → gofmt → vet → build → test → git
 go run ./cmd/mtb llm | head
 ```
 
+**コマンド・フラグを足したら `conformance/requirements.json` の `surface` に行き先を書く**（書かないと `TestConformance` が落ちる。mtb MCP と同じことができる、の根拠。`conformance/README.md`）。
+
 ## 参照
 
 - 公式リファレンス: <https://movabletype.github.io/mt-docs-data-api-reference/v7.html>

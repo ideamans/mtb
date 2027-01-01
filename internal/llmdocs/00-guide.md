@@ -631,6 +631,10 @@ mtb sites entries get 4 42 --no-text-filter 1 --extract body  # 原稿（編集�
 <!-- mt-beb t="core-html" --><figure><img src="..."></figure><!-- /mt-beb -->
 ```
 
+写真は `core-image` でも書ける（`<!-- mt-beb t="core-image" --><figure><img src="..." alt="..."><figcaption>…</figcaption></figure><!-- /mt-beb -->`）。
+公開ページに代替テキストとキャプションが出ることは確認済み。**管理画面の編集画面で写真のブロックとして扱えるかは未確認**なので、
+担当者が編集するなら1本開いて確かめてもらう。
+
 区切りが無い素の HTML を `block_editor` で送っても通り、`core-html` の
 単一ブロックとして扱われる。公開の出力は同じだが、管理画面で開くと
 1つの生HTMLブロックになる。**構造を持たせたいなら区切りを自分で書く。**
