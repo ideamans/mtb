@@ -1,0 +1,32 @@
+{
+  "note": "--set / --set-json / --extract / --fields の約束。mtb（Go）と mtb MCP（Perl・mt-plugin-mtb-mcp）が同じ表を試す。正はここ（mtb）",
+  "set": [
+    {"name": "項目を組み立てる", "body": {}, "set": {"entry.title": "夏のお知らせ 🚀", "entry.status": "Draft"}, "want": {"entry": {"title": "夏のお知らせ 🚀", "status": "Draft"}}},
+    {"name": "本体に重ねる", "body": {"entry": {"title": "旧", "body": "本文"}}, "set": {"entry.title": "新"}, "want": {"entry": {"title": "新", "body": "本文"}}},
+    {"name": "入れ子", "body": {}, "set": {"entry.customFields.a.b": "x"}, "want": {"entry": {"customFields": {"a": {"b": "x"}}}}},
+    {"name": "型を保つ", "body": {}, "set": {"entry.allowComments": true, "entry.categories": [{"id": 3}], "entry.excerpt": null, "entry.n": 0, "entry.empty": ""}, "want": {"entry": {"allowComments": true, "categories": [{"id": 3}], "excerpt": null, "n": 0, "empty": ""}}},
+    {"name": "HTML と MT タグ", "body": {}, "set": {"entry.body": "<p>A & B</p>\n<$mt:BlogName$>"}, "want": {"entry": {"body": "<p>A & B</p>\n<$mt:BlogName$>"}}},
+    {"name": "ドットが無い", "body": {}, "set": {"entry": "x"}, "error": true},
+    {"name": "項目名が空", "body": {}, "set": {"entry.": "x"}, "error": true},
+    {"name": "途中が空", "body": {}, "set": {"entry..a": "x"}, "error": true},
+    {"name": "無い本体", "body": {}, "set": {"template.name": "x"}, "error": true},
+    {"name": "値の下には作れない", "body": {"entry": {"title": "x"}}, "set": {"entry.title.a": "y"}, "error": true}
+  ],
+  "extract": [
+    {"name": "文字列", "doc": {"id": 1, "text": "<b>あ</b>\n"}, "path": "text", "want": "<b>あ</b>\n"},
+    {"name": "数値", "doc": {"totalResults": 2}, "path": "totalResults", "want": 2},
+    {"name": "偽の値", "doc": {"a": {"b": false}}, "path": "a.b", "want": false},
+    {"name": "配列をたどる", "doc": {"items": [{"name": "a"}, {"name": "b"}]}, "path": "items.1.name", "want": "b"},
+    {"name": "オブジェクト", "doc": {"a": {"b": [1, 2]}}, "path": "a", "want": {"b": [1, 2]}},
+    {"name": "無い項目", "doc": {"a": 1}, "path": "b", "error": true},
+    {"name": "配列に名前", "doc": {"items": [1]}, "path": "items.name", "error": true},
+    {"name": "範囲の外", "doc": {"items": [1]}, "path": "items.1", "error": true},
+    {"name": "値の先", "doc": {"a": "x"}, "path": "a.b", "error": true}
+  ],
+  "fields": [
+    {"name": "1件", "doc": {"id": 1, "title": "t", "body": "b"}, "fields": "id, title", "want": {"id": 1, "title": "t"}, "available": []},
+    {"name": "一覧", "doc": {"totalResults": 2, "items": [{"id": 1, "x": 1}, {"id": 2}]}, "fields": "id", "want": {"totalResults": 2, "items": [{"id": 1}, {"id": 2}]}, "available": []},
+    {"name": "一致なし", "doc": {"id": 1, "title": "t"}, "fields": "nmae", "want": {}, "available": ["id", "title"]},
+    {"name": "空の一覧", "doc": {"totalResults": 0, "items": []}, "fields": "id", "want": {"totalResults": 0, "items": []}, "available": []}
+  ]
+}
