@@ -59,7 +59,7 @@ private; that entry was removed when the repository went public (2026-11-06).
 資料は movabletype.jp の公式ドキュメントと、実機の MT 9.0.9 から起こしてある。
 
 ```bash
-gh skill install ideamans/mtb/plugins/mtb/skills/mtb-usage --agent copilot
+gh skill install ideamans/mtb --all --agent codex   # opencode, antigravity-cli, gemini-cli, github-copilot, cursor …
 ```
 
 Neither route needs a GitHub login.

@@ -1,6 +1,6 @@
 # CLAUDE.md — mtb
 
-Movable Type のサイトを組み立てる CLI（Movable Type Builder CLI）。
+Movable Type のサイトを組み立てる CLI コマンド mtb（Movable Type Builder）。
 土台は Data API (v7) で、v1〜v6 の古い MT（MT 6 系）にもつなぐ（2026-11-20〜）。**版はプロファイルに紐づけ、コマンドごとの上書き（共通フラグ・プロファイル使用中の `MTB_API_VERSION`）は持たない。**
 **バイナリ名・リポジトリ名（`ideamans/mtb`）・リリースアーカイブ名・
 Claude プラグイン名はどれも `mtb`**（2026-11-08 に `movable-type-builder-cli` から改名。

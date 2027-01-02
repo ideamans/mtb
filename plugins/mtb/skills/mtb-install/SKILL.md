@@ -1,6 +1,6 @@
 ---
 name: mtb-install
-description: Make the mtb command available, installing it only if it is missing. Use when another skill reports that `mtb` is not on PATH, or when the user asks to install, update or upgrade the ideamans Movable Type Builder CLI. Prefers an already-installed binary, then the ideamans install script (bin.ideamans.com), then the GitHub release, then a build from source with go install.
+description: Make the mtb command available, installing it only if it is missing. Use when another skill reports that `mtb` is not on PATH, or when the user asks to install, update or upgrade mtb (Movable Type Builder), the command-line tool for Movable Type. Prefers an already-installed binary, then the ideamans install script (bin.ideamans.com), then the GitHub release, then a build from source with go install.
 license: MIT
 compatibility: Requires curl and tar (Linux/macOS), or PowerShell on Windows, or a Go toolchain for the source fallback. No GitHub login is needed — the repository github.com/ideamans/mtb and its releases are public. Standalone — does not need mtb to be present already.
 allowed-tools: Bash(curl:*) Bash(bash:*) Bash(tar:*) Bash(unzip:*) Bash(go:*) Bash(uname:*) Bash(command:*) Bash(which:*) Bash(mkdir:*) Bash(mv:*) Bash(cp:*) Bash(rm:*) Bash(chmod:*) Bash(ls:*) Bash(test:*) Bash(echo:*) Bash(grep:*) Bash(shasum:*) Bash(sha256sum:*) Read

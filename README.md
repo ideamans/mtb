@@ -1,6 +1,6 @@
 <p align="center"><img src=".github/logo.svg" alt="mtb" width="280"></p>
 
-# mtb — Movable Type Builder CLI
+# mtb（Movable Type Builder）
 
 Movable Type のサイトを、コマンドラインから組み立てる Go 製 CLI です。
 接続先はプロファイルで切り替え、認証は一度サインインすれば以後は自動で
@@ -900,10 +900,11 @@ Claude Code ではプラグインを導入すると6つのスキルが使えま�
 マーケットプレイス `mtbcli` は mtb の公式の入手先（拡張のカタログと同じ `ideamans/mtb-extensions`）です。
 これまでの `mtb@ideamans-plugins`（`ideamans/claude-public-plugins`）にも当面は載せたままにしています。
 
-同じスキルは Copilot や Cursor など Agent Skills 対応ホストでも使えます。
+同じスキルは Codex・OpenCode・Antigravity・Gemini CLI・GitHub Copilot・Cursor など、Agent Skills に対応した AI ツールでも使えます。
+作業フォルダ（Git のリポジトリ）の中で実行します。`--agent` は `codex`・`opencode`・`antigravity-cli`・`gemini-cli`・`github-copilot`・`cursor` など。
 
 ```bash
-gh skill install ideamans/mtb/plugins/mtb/skills/mtb-usage --agent copilot
+gh skill install ideamans/mtb --all --agent codex
 ```
 
 ## 開発

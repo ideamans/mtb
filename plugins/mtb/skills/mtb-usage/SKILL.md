@@ -2,7 +2,7 @@
 name: mtb-usage
 description: Build and edit a Movable Type site with the mtb CLI (Movable Type Builder) — list, create and update entries and pages, upload assets in bulk, manage categories, custom fields, content types and templates, keep templates in Git, trigger rebuilds, and switch between several MT servers with named profiles. Use when someone asks about a Movable Type site, an MT entry or article, publishing or rebuilding an MT blog, or calling the Movable Type Data API.
 license: MIT
-compatibility: Requires the `mtb` binary on PATH — run the mtb-install skill if it is missing. Needs a configured profile and a login (`mtb auth login`): on an MT 9 with the free mtb Connect plugin the user approves in the admin screen, otherwise it asks for the MT user's *Web Services Password* (the sign-in password on Data API v1/v2). Writes to a live CMS — entries created or deleted here are real.
+compatibility: "Requires the `mtb` binary on PATH — run the mtb-install skill if it is missing. Needs a configured profile and a login (`mtb auth login`): on an MT 9 with the free mtb Connect plugin the user approves in the admin screen, otherwise it asks for the MT user's *Web Services Password* (the sign-in password on Data API v1/v2). Writes to a live CMS — entries created or deleted here are real."
 allowed-tools: Bash(mtb:*) Bash(jq:*) Bash(command:*) Read Write
 ---
 
